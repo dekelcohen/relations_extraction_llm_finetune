@@ -4,7 +4,8 @@
 A dataset is a directory with samples.jsonl (+ optional tiers.json, preds_<model>.jsonl). Predictions and
 flags that live elsewhere (e.g. outputs/eval/*.preds.jsonl) are referenced, not copied, via an optional
 `viewer_sources.json` in the dataset dir (written by eval/compare_report.py):
-    {"preds": {"<label>": "<path>" | ["<path>", ...], ...}, "flags": "<report .json with a 'flags' key>"}
+    {"preds": {"<label>": "<path>" | ["<path>", ...], ...}, "flags": "<report .json with a 'flags' key>",
+     "eval_rows": "<eval JSONL>", "verification_status": "<optional row filter>", "label": "<optional display name>"}
 Relative paths are resolved against the repo root.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ from re_synth.hardcases import HARD_CASES  # noqa: E402
 from re_synth.score import align, match, parse_prediction, sample_f1, score_sample, slot_types_for  # noqa: E402
 from re_synth.prompt_chain import build_prompt_chain  # noqa: E402
 from re_synth.schemas import SCHEMAS  # noqa: E402
+from train.hf_data import resolve_path  # noqa: E402
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -135,9 +137,19 @@ def _resolve(p: str) -> Path:
     return p if p.is_absolute() else ROOT / p
 
 
-def read_samples(in_dir: Path) -> list[dict]:
+def read_samples(in_dir: Path, sources: dict | None = None) -> list[dict]:
     """samples.jsonl, or the per-language samples_<x>.jsonl files of a dataset dir (stage 2), or a hard_inss-style
     dev.jsonl (eval-row schema: gt/decoys are JSON-encoded strings, lang/format/hard_cases live under "meta")."""
+    sources = sources or {}
+    if "eval_rows" in sources:
+        rows = read_jsonl(Path(resolve_path(_resolve(sources["eval_rows"]))))
+        if status := sources.get("verification_status"):
+            rows = [r for r in rows if r.get("meta", {}).get("verification_status") == status]
+        samples = [_normalize_eval_row(r) for r in rows]
+        for sample in samples:
+            if sample.get("verification_status") == "distance_only_reject":
+                sample["genre"] = "UNVERIFIED diagnostic | " + ", ".join(sample.get("rejection_reasons", []))
+        return samples
     f = in_dir / "samples.jsonl"
     if f.exists():
         return read_jsonl(f)
@@ -155,7 +167,8 @@ def _normalize_eval_row(r: dict) -> dict:
 
 
 def build_dataset_payload(in_dir: Path, limit: int = 0) -> dict:
-    samples = read_samples(in_dir)
+    sources = viewer_sources(in_dir)
+    samples = read_samples(in_dir, sources)
     if limit:
         samples = samples[:limit]
 
@@ -164,8 +177,6 @@ def build_dataset_payload(in_dir: Path, limit: int = 0) -> dict:
 
     # preds_<model>.jsonl stored in the dataset dir itself, plus sources referenced by viewer_sources.json.
     pred_paths = {p.stem[len("preds_"):]: [p] for p in sorted(in_dir.glob("preds_*.jsonl"))}
-    src_path = in_dir / "viewer_sources.json"
-    sources = json.loads(src_path.read_text(encoding="utf-8")) if src_path.exists() else {}
     for label, p in sources.get("preds", {}).items():  # manifest label wins over a preds_<x>.jsonl of the same file
         paths = [_resolve(x) for x in ([p] if isinstance(p, str) else p)]  # a label may span several files
         resolved = {x.resolve() for x in paths}
@@ -191,6 +202,11 @@ def build_dataset_payload(in_dir: Path, limit: int = 0) -> dict:
     }
 
 
+def viewer_sources(in_dir: Path) -> dict:
+    path = in_dir / "viewer_sources.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def discover_datasets(root: Path, max_depth: int = 3) -> list[dict]:
     """Find every directory under `root` that contains samples.jsonl (e.g. data/pilot,
     data/synth/build), for the viewer's dataset-selector dropdown. data/pilot is labeled
@@ -200,16 +216,20 @@ def discover_datasets(root: Path, max_depth: int = 3) -> list[dict]:
     if not root.exists():
         return found
     base_depth = len(root.parts)
-    dirs = sorted({p.parent for pat in ("samples.jsonl", "samples_*.jsonl", "dev.jsonl") for p in root.rglob(pat)})
-    for d in dirs:
+    dirs = {p.parent for pat in ("samples.jsonl", "samples_*.jsonl", "dev.jsonl") for p in root.rglob(pat)}
+    manifests = {p.parent for p in root.rglob("viewer_sources.json")}
+    for d in sorted(dirs | manifests):
         if len(d.parts) - base_depth > max_depth:
+            continue
+        sources = viewer_sources(d) if d in manifests else {}
+        if d not in dirs and "eval_rows" not in sources:
             continue
         rel = d.relative_to(root).as_posix()
         is_default = rel == "pilot"
         found.append({
             "name": rel,
             "path": str(d).replace("\\", "/"),
-            "label": "testset (pilot)" if is_default else rel,
+            "label": "testset (pilot)" if is_default else sources.get("label", rel),
             "default": is_default,
         })
     if found and not any(d["default"] for d in found):

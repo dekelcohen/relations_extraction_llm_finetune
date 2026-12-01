@@ -104,5 +104,23 @@ for set in pilot grpo_dev test_long hard_inss; do
     --model qwen3.5-9b-ft=$p1 --model qwen3.5-9b-ft-stage2=$p2 \
     --em qwen3.5-9b-ft-stage2 --ref qwen3.5-9b-ft --viewer_url $VURL --viewer_dataset $set
 done
+ins3=qwen3-4b-inss3-stage2-plus
+after=err35_hard_inss
+for subset in verified diagnostic; do
+  preds=$E/$ins3.$subset.preds.jsonl
+  [ -f "$preds" ] || continue
+  if [ "$subset" = verified ]; then
+    title="Hard INSS 3: Error Analysis (22 verified test documents)"
+    status=verified; dataset=hard_inss3_verified_test
+  else
+    title="Hard INSS 3: Error Analysis (15 distance-only diagnostics; unverified labels)"
+    status=distance_only_reject; dataset=hard_inss3_distance_diagnostic
+  fi
+  section=err4b_inss3_$subset
+  python eval/append_errors.py --report outputs/report/pilot_compare.html --id "$section" --after "$after" \
+    --title "$title" --rows data/hard_inss3_distance_mix/test.jsonl --verification-status "$status" \
+    --model "$ins3=$preds" --em "$ins3" --viewer_url "$VURL" --viewer_dataset "$dataset"
+  after=$section
+done
 python eval/strong_gap.py --report outputs/report/pilot_compare.html --viewer_url $VURL   # 27B errors where Sonnet AND Llama are right
 python eval/build_summary.py --report outputs/report/pilot_compare.html   # top summary table (all sets x models) + nav dropdown

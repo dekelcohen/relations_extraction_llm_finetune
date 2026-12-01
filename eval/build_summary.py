@@ -192,13 +192,16 @@ def main():
                    ("hard_inss", "hard_inss"), ("err27_hard_inss", "hard_inss errors (27B-ft-s1)"),
                    ("err4b_hard_inss", "hard_inss errors (4B-ft-s2)"), ("err35_hard_inss", "hard_inss errors (9B s2 vs s1)"),
                    ("gap27", "Strong-gap (27B wrong, Sonnet+Llama right)")]
+    h = a.report if isinstance(a.report, str) else str(a.report)
+    doc = Path(h).read_text(encoding="utf-8")
+    new_inss = [("err4b_inss3_verified", "Hard INSS 3: verified errors"),
+                ("err4b_inss3_diagnostic", "Hard INSS 3: diagnostic errors (unverified)")]
+    nav_targets[-1:-1] = [(key, title) for key, title in new_inss if f"<!--sec:{key}-->" in doc]
     nav = ("<nav style='margin:8px 0'><label>Jump to: <select onchange=\"if(this.value) location.hash=this.value\">"
            + "".join(f"<option value='{html.escape(t)}'>{html.escape(n)}</option>" for t, n in nav_targets)
            + "</select></label></nav>")
     train_runs = training_runs_table()
 
-    h = a.report if isinstance(a.report, str) else str(a.report)
-    doc = Path(h).read_text(encoding="utf-8")
     doc = re.sub(r"<!--sec:top-summary-->.*?<!--/sec:top-summary-->", "", doc, flags=re.S)
     block = f"<!--sec:top-summary-->{nav}{summary}{train_runs}<!--/sec:top-summary-->"
     m = re.search(r"</h1>", doc)

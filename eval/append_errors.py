@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "eval"))
 from error_analysis import HC_DESC, analyze, load_audit, render_model_errors  # noqa: E402
+from train.hf_data import resolve_path  # noqa: E402
 
 
 def load(p):
@@ -32,8 +33,12 @@ def main():
     ap.add_argument("--viewer_dataset", default="", help="viewer dataset name for ?dataset= (e.g. test_long, hard_inss)")
     ap.add_argument("--audit", default="outputs/audit/label_noise_audit.jsonl")
     ap.add_argument("--audit_set", default="")
+    ap.add_argument("--verification-status", help="Only analyze rows with this meta.verification_status")
+    ap.add_argument("--after", help="Insert after this report section ID instead of at the end")
     a = ap.parse_args()
-    rows = load(a.rows)
+    rows = load(a.rows if os.path.isfile(a.rows) else resolve_path(a.rows))
+    if a.verification_status:
+        rows = [r for r in rows if r.get("meta", {}).get("verification_status") == a.verification_status]
     samples = []
     for r in rows:
         m = r.get("meta", {})
@@ -55,7 +60,14 @@ def main():
     sec = f"<!--sec:{a.id}--><h2 id='{a.id}'>{a.title}</h2>{body}<!--/sec:{a.id}-->"
     h = open(a.report, encoding="utf-8").read()
     h = re.sub(rf"<!--sec:{re.escape(a.id)}-->.*?<!--/sec:{re.escape(a.id)}-->", "", h, flags=re.S)
-    i = h.rfind("</body>")
+    if a.after:
+        marker = f"<!--/sec:{a.after}-->"
+        i = h.find(marker)
+        if i < 0:
+            ap.error(f"section {a.after!r} not found in {a.report}")
+        i += len(marker)
+    else:
+        i = h.rfind("</body>")
     h = h[:i] + sec + h[i:] if i >= 0 else h + sec
     open(a.report, "w", encoding="utf-8").write(h)
     print("appended", a.id, {l: len(e) for l, e in errors.items()})

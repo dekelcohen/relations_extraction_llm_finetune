@@ -1,0 +1,8 @@
+{
+  "label": "Hard INSS 3: distance diagnostic (unverified)",
+  "eval_rows": "data/hard_inss3_distance_mix/test.jsonl",
+  "verification_status": "distance_only_reject",
+  "preds": {
+    "qwen3-4b-inss3-stage2-plus": "outputs/eval/qwen3-4b-inss3-stage2-plus.diagnostic.preds.jsonl"
+  }
+}

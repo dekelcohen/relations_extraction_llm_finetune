@@ -216,7 +216,8 @@ def render_model_errors(labels, errors, em, refs, link, hc_desc, audit=None, tit
     refs = [r for r in refs if r in errors]
     root_cnt = lambda l, r: sum(1 for e in errors[l] if e["root"] == r)  # noqa: E731
     h = f"<h3>{esc(title)}: root causes (slot errors; lower is better)</h3><table><tr><th>root cause</th>"
-    h += "".join(f"<th{' style=\"background:#dbeafe\"' if l == em else ''}>{esc(l)}</th>" for l in labels)
+    highlight = ' style="background:#dbeafe"'
+    h += "".join(f"<th{highlight if l == em else ''}>{esc(l)}</th>" for l in labels)
     h += "".join(f"<th>{esc(em)} &minus; {esc(r)}</th>" for r in refs) + "<th>he / fa / en</th><th>meaning</th></tr>"
     for r in ROOTS:
         if not any(root_cnt(l, r) for l in labels):
