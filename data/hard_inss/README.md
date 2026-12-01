@@ -29,3 +29,23 @@ Source URLs: see `url` in `meta.jsonl` (inss.org.il/he/publication/<slug>/).
 
 ## Round 2 (stage-2 SFT)
 Now 186 verified samples (he 97 / fa 89), `train.jsonl` 147 / `dev.jsonl` 39 (he 19 / fa 20; **dev = eval set**, never trained on). Added by `scripts/build_hard_inss2.py`: whole-sample he→fa translations (text+gold+decoys translated together, verbatim re-check + Terra blind F1 ≥ 0.7) and 31 long audit-driven he docs (`hardL-*`, 2–3 chunks, 6–12 entities; tags far_header/table_head/status_change added). `meta.jsonl` has `round`, `split`, `src_chunk`; `cot/` holds teacher CoT for train (61 kept).
+
+## Resume generation on another machine
+
+From the repo root, with access to the private HF dataset and an authenticated Copilot CLI:
+
+```bash
+git pull --ff-only
+python scripts/hf_sync.py pull data/raw/inss
+python scripts/build_hard_inss.py gen --tag he_expansion_01 --lang he --n 10 --reasoning-effort medium
+python scripts/build_hard_inss.py verify --tag he_expansion_01 --reasoning-effort medium
+```
+
+The snapshot contains 30 source articles, 201 Hebrew chunks, and 40 Persian chunks.
+At handoff, 95 Hebrew chunks and no Persian chunks were unused by the short-sample
+generator. Use a fresh tag for each batch; `--lang he` skips chunks already present
+in candidate files. Review each batch's `verified_<tag>.jsonl` before promoting rows.
+Do not run the round-1 `export` on the new tag alone: it replaces the existing train/dev
+files and metadata. Preserve the current dev set and exclude its source chunks and
+translations from new training data. The scraper replaces `articles.jsonl`; it is not
+needed to resume from this snapshot.
