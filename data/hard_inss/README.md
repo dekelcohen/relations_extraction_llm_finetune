@@ -49,3 +49,4 @@ Do not run the round-1 `export` on the new tag alone: it replaces the existing t
 files and metadata. Preserve the current dev set and exclude its source chunks and
 translations from new training data. The scraper replaces `articles.jsonl`; it is not
 needed to resume from this snapshot.
+**HF:** files are mirrored in private `Shani123/re-inss-hard` (config `hard_inss2`; source articles = config `raw_v2`). See `hf_datasets.json`.

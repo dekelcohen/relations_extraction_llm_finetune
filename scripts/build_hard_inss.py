@@ -286,7 +286,7 @@ def main():
     g = sp.add_parser("gen"); g.add_argument("--model", default=DEFAULT_MODEL); g.add_argument("--tag", required=True)
     g.add_argument("--n", type=int, default=10); g.add_argument("--offset", type=int, default=0)
     g.add_argument("--seed", type=int, default=0); g.add_argument("--lang", choices=["he", "fa"]); g.add_argument("--workers", type=int, default=3)
-    v = sp.add_parser("verify"); v.add_argument("--tag", required=True); v.add_argument("--judge", default="copilot-gpt-6.1-terra")
+    v = sp.add_parser("verify"); v.add_argument("--tag", required=True); v.add_argument("--judge", default="copilot-gpt-6.2-sol")
     v.add_argument("--min-f1", type=float, default=0.7, dest="min_f1"); v.add_argument("--workers", type=int, default=3)
     for parser in (t, g, v):
         parser.add_argument("--reasoning-effort", default=DEFAULT_REASONING_EFFORT)

@@ -234,7 +234,11 @@ node_modules/
 docker/.env
 unsloth_compiled_cache/
 
-# raw scraped INSS articles (copyrighted; private HF dataset Shani123/re-inss-raw)
+# raw scraped INSS articles (copyrighted; private HF dataset Shani123/re-inss-raw, now also re-inss-hard/raw)
 data/raw/
 !data/hard_inss/
 !data/sft_stage2/
+# hard_inss3 data lives on HF (Shani123/re-inss-hard); only docs are tracked
+!data/hard_inss3/
+data/hard_inss3/*
+!data/hard_inss3/*.md

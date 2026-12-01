@@ -150,5 +150,5 @@ def test_inss_defaults_and_override(monkeypatch):
     inss2.main()
     args = run.call_args.args[0]
     assert args.model == llm.DEFAULT_MODEL
-    assert args.judge == "copilot-gpt-6.1-terra"
+    assert args.judge == "copilot-gpt-6.2-sol"
     assert args.reasoning_effort == "high"

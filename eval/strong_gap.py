@@ -17,6 +17,8 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "eval"))
+sys.path.insert(0, os.path.join(ROOT, "train"))
+from hf_data import resolve_path  # noqa: E402
 from error_analysis import ROOTS, analyze, audit_verdict, load_audit  # noqa: E402
 from compare_report import HC_DESC  # noqa: E402
 
@@ -34,7 +36,7 @@ SETS = {
 
 
 def load(p):
-    return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+    return [json.loads(l) for l in open(resolve_path(p), encoding="utf-8") if l.strip()]
 
 
 def samples_of(cfg):

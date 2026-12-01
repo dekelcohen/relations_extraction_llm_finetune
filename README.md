@@ -44,7 +44,7 @@ only by OpenRouter; Copilot remains best-effort and other providers reject it.
 - `re_synth build`, `predict`, `teacher-cot`, and INSS generation/translation default to
   `aws-eu.anthropic.claude-sonnet-5-5` with `--reasoning-effort medium`. Override with
   `--model` and `--reasoning-effort`; INSS verification uses `--judge`.
-- INSS blind judge defaults to `copilot-gpt-6.1-terra` to remain independent. `gen_data.sh`
+- INSS blind judge defaults to `copilot-gpt-6.2-sol` to remain independent. `gen_data.sh`
   compares OpenRouter Llama-3.3-70B (`weak`) and Bedrock Sonnet 5.5 (`strong`).
 - AWS Sonnet 5.5 needs Bedrock access and an AWS profile/credentials. Adaptive thinking omits
   temperature and counts thinking against `max_tokens`; re-check generation budgets and costs.
@@ -60,6 +60,18 @@ python scripts/build_hard_inss2.py genlong --reasoning-effort medium
 ```
 Outputs `data/synth/export/{sft,grpo}_{train,val,test}.jsonl` (chat messages; the chat template is applied at train time, Qwen3 with `enable_thinking=False`). LLM calls are cached in `cache/llm` (re-runs are free and resumable).
 Public data: `python -m re_synth convert-redocred --inp Re-DocRED/data/train_revised.json --rel-info rel_info.json --out data/public/redocred.jsonl`, then pass it to `export --samples` together with the synthetic files.
+
+### Training/Eval datasets (private HF)
+Train/eval inputs are served from private HF dataset repos. The mapping of `data/<group>/<file>` to a repo, folder and pinned revision lives in `hf_datasets.json`.
+Code reads them via `train.hf_data.resolve_path`. Set `RE_DATA_SOURCE=local` for local files; HF token comes from `HF_TOKEN`, `.env` or `hf auth login`.
+`python train/hf_data.py status | pull [group..] | push [group..] [--dry_run]`. A push uploads the files and pins the commit sha.
+
+- **INSS:** [`Shani123/re-inss-hard`](https://huggingface.co/datasets/Shani123/re-inss-hard). One repo with configs (`load_dataset(repo, config)`):
+  - `hard_inss2` (`data/hard_inss`, he+fa, train/dev).
+  - `hard_inss3` (`data/hard_inss3`, fa, train/eval; long fictional multi-record docs, `scripts/build_hard_inss3.py`).
+  - `raw_v2` / `raw_v3` (`data/raw/inss`, 30 + 30 Hebrew INSS articles; `scripts/scrape_inss.py --browser`).
+  - Card source: `data/hard_inss3/HF_CARD.md`.
+- Others: `re-pilot-hefa-eval-sft`, `re-synth-hefa-sft-cot`, `re-stage2-grpo-hefa`, `re-test-long-hefa-eval`, `re-sft-stage2-qwen3.8-27b` (see `hf_datasets.json`).
 
 ## 3. Train (4×A100)
 ```bash

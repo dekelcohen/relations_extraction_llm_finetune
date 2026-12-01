@@ -5,15 +5,22 @@ import json
 import logging
 import random
 
+try:
+    from hf_data import resolve_path
+except ImportError:  # imported as train.data (package), not via sys.path
+    from .hf_data import resolve_path
+
 log = logging.getLogger(__name__)
 
 
 def read_jsonl(paths: str | list[str]) -> list[dict]:
+    """Rows of one or more (comma-separated) jsonl paths. Managed data/<group>/... datasets come from HF (cached),
+    any other path is read locally; RE_DATA_SOURCE=local forces local files (see hf_data.py)."""
     paths = [paths] if isinstance(paths, str) else paths
     rows = []
     for p in paths:
         for part in p.split(","):
-            with open(part.strip(), encoding="utf-8") as f:
+            with open(resolve_path(part.strip()), encoding="utf-8") as f:
                 rows += [json.loads(l) for l in f if l.strip()]
     return rows
 

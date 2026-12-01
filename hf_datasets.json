@@ -1,0 +1,106 @@
+{
+ "_doc": "Train/eval INPUT datasets served from private HF dataset repos (see train/hf_data.py). Keys under 'groups' are data/<group>; 'files' are paths relative to that folder and are uploaded byte-for-byte, so historical splits/row order are unchanged. Generation artifacts (preds_*, cand_*, verified_*, teacher_raw*, seeds*, selfdistill_src*, prefilter*, scores) are intentionally NOT listed. 'revision' is the pinned commit sha, written by `python train/hf_data.py push`; null = track main.",
+ "groups": {
+  "pilot": {
+   "repo": "Shani123/re-pilot-hefa-eval-sft",
+   "revision": null,
+   "files": [
+    "samples.jsonl",
+    "samples_corrected.jsonl",
+    "tiers.json",
+    "export/grpo_train.jsonl",
+    "export/grpo_val.jsonl",
+    "export/grpo_test.jsonl",
+    "export/sft_train.jsonl",
+    "export/sft_val.jsonl",
+    "export/sft_test.jsonl",
+    "export/pilot_all.jsonl",
+    "export/pilot_all_corrected.jsonl"
+   ]
+  },
+  "synth_hefa": {
+   "repo": "Shani123/re-synth-hefa-sft-cot",
+   "revision": null,
+   "files": [
+    "samples.jsonl",
+    "samples_he.jsonl",
+    "samples_fa.jsonl",
+    "sft_cot_train.jsonl",
+    "cot_he/sft_cot_train.jsonl",
+    "cot_fa/sft_cot_train.jsonl"
+   ]
+  },
+  "stage_2_RL_GRPO": {
+   "repo": "Shani123/re-stage2-grpo-hefa",
+   "revision": null,
+   "files": [
+    "grpo_all.jsonl",
+    "grpo_docs.jsonl",
+    "grpo_train.jsonl",
+    "grpo_train_filtered.jsonl",
+    "grpo_dev.jsonl",
+    "samples_he.jsonl",
+    "samples_fa.jsonl",
+    "tiers.json",
+    "cot_he/sft_cot_train.jsonl",
+    "cot_fa/sft_cot_train.jsonl"
+   ]
+  },
+  "test_long": {
+   "repo": "Shani123/re-test-long-hefa-eval",
+   "revision": null,
+   "files": [
+    "test_long.jsonl",
+    "samples_he.jsonl",
+    "samples_fa.jsonl"
+   ]
+  },
+  "hard_inss": {
+   "repo": "Shani123/re-inss-hard",
+   "path_in_repo": "hard_inss2",
+   "revision": "46dc100d9c7424ee8581a3765228e2d1ed7384cc",
+   "files": [
+    "pool.jsonl",
+    "train.jsonl",
+    "dev.jsonl",
+    "meta.jsonl",
+    "cot/sft_cot_train.jsonl"
+   ]
+  },
+  "hard_inss3": {
+   "repo": "Shani123/re-inss-hard",
+   "path_in_repo": "hard_inss3",
+   "revision": "2c6d822d5548ba6ccafbbd78c1c6f5602c69ab84",
+   "files": [
+    "train.jsonl",
+    "eval.jsonl",
+    "meta.jsonl",
+    "seeds.json",
+    "seed_pools.json"
+   ]
+  },
+  "raw/inss": {
+   "repo": "Shani123/re-inss-hard",
+   "path_in_repo": "raw",
+   "revision": "4ee28c0573d132679996e9d8d817eec0a490ef76",
+   "files": [
+    "articles_hf.jsonl",
+    "articles.jsonl"
+   ]
+  },
+  "sft_stage2": {
+   "repo": "Shani123/re-sft-stage2-qwen3.8-27b",
+   "revision": null,
+   "files": [
+    "train.jsonl",
+    "train_selfdistill.jsonl",
+    "_replay_eval.jsonl",
+    "selfdistill_src.jsonl",
+    "selfdistill_src2.jsonl"
+   ]
+  }
+ },
+ "cards": {
+  "Shani123/re-inss-hard": "data/hard_inss3/HF_CARD.md"
+ }
+}

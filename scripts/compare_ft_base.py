@@ -12,7 +12,8 @@ import sys
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "eval")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "eval"), os.path.join(ROOT, "train")]
+from hf_data import resolve_path  # noqa: E402
 from error_analysis import analyze  # noqa: E402
 from predict import score_rows  # noqa: E402
 
@@ -33,7 +34,7 @@ def main():
     ap.add_argument("--b", required=True, help="name=preds (reference)")
     ap.add_argument("--json_out", default=None)
     a = ap.parse_args()
-    rows = [json.loads(l) for l in open(a.data, encoding="utf-8")]
+    rows = [json.loads(l) for l in open(resolve_path(a.data), encoding="utf-8")]
     js = lambda v: json.loads(v) if isinstance(v, str) else v  # noqa: E731
     samples = [r | {k: r["meta"].get(k) for k in ("lang", "schema_id")} | {"hard_cases": r["meta"].get("hard_cases", [])}
                | {"gt": js(r["gt"]), "decoys": js(r.get("decoys") or [])} for r in rows]

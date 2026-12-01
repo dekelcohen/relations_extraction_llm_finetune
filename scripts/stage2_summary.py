@@ -1,7 +1,7 @@
 """F1 / json_valid / hit% (+avg gen tokens) per model and set from outputs/eval metrics and the pipeline logs -> markdown."""
 import json, os, re, sys
 E = "outputs/eval"
-SETS = {"pilot": "{m}-think.preds.jsonl", "grpo_dev": "{m}.grpo_dev.preds.jsonl", "test_long": "{m}.test_long.preds.jsonl", "hard_inss": "{m}.hard_inss.preds.jsonl"}
+SETS = {"pilot": "{m}-think.preds.jsonl", "grpo_dev": "{m}.grpo_dev.preds.jsonl", "test_long": "{m}.test_long.preds.jsonl", "hard_inss": "{m}.hard_inss.preds.jsonl", "hard_inss3": "{m}.hard_inss3.preds.jsonl"}
 MODELS = ["qwen3.8-27b-int4", "qwen3.8-27b-int4-medium", "qwen3.8-27b-ft-int4", "qwen3.8-27b-ft-int4-medium", "qwen3.8-27b-ft-stage2-int4", "qwen3.8-27b-ft-stage2-int4-medium"]
 logs = "".join(open(f, errors="ignore").read() for f in ("outputs/pipeline/a100/pipeline.log",) if os.path.exists(f))
 print("| model | " + " | ".join(SETS) + " |\n|---|" + "---|" * len(SETS))

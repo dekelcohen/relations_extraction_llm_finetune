@@ -7,10 +7,12 @@ import argparse, collections, json, re, statistics, sys
 from pathlib import Path
 
 sys.path.insert(0, ".")
+sys.path.insert(0, "train")
+from hf_data import data_exists, resolve_path
 from re_synth import chunking
 from re_synth.score import aggregate, parse_prediction
 
-rd = lambda p: [json.loads(l) for l in Path(p).open(encoding="utf-8")] if Path(p).exists() else []
+rd = lambda p: [json.loads(l) for l in Path(resolve_path(p)).open(encoding="utf-8")] if data_exists(p) else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--preds", required=True)
 ap.add_argument("--preds2", default="")

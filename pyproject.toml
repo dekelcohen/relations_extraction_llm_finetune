@@ -7,7 +7,7 @@ name = "re_synth"
 version = "0.1.0"
 description = "Synthetic he/fa/en entity-relation extraction data, scorer/reward and fine-tuning scripts"
 requires-python = ">=3.10"
-dependencies = ["requests", "python-dotenv"]
+dependencies = ["requests", "python-dotenv", "huggingface_hub"]
 
 [project.optional-dependencies]
 test = ["pytest"]

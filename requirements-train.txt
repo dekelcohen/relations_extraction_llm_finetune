@@ -13,7 +13,7 @@ lm-eval[vllm]==0.4.13
 tensorboard
 wandb
 python-dotenv
-huggingface_hub  # scripts/hf_sync.py (adapters/checkpoints/large data -> private HF repos)
+huggingface_hub  # train/hf_data.py (train/eval datasets from HF by default) + scripts/hf_sync.py
 requests
 pyyaml
 pytest

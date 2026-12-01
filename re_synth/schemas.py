@@ -121,6 +121,41 @@ SCHEMAS: dict[str, Schema] = {s.id: s for s in [
 ]}
 
 
+# Relation-style schemas for the long INSS-hard-v3 documents (LLM-written; no lexicon generators).
+# Kept out of SCHEMAS so the synthetic generators that sample SCHEMAS are unaffected; schema_of() resolves both.
+INSS_V3_SCHEMAS: dict[str, Schema] = {s.id: s for s in [
+    Schema("person_affiliation", "person", "A person named in the document and their employment and locations.", [
+        Slot("id_number", "id", "The person's own personal / employee / staff identification number (not message, "
+             "ticket, invoice, phone or passport-of-another-person numbers).", "", ["employee_id", "staff_no"]),
+        Slot("role", "text", "The person's current job title / role.", "", ["job_title", "position"]),
+        Slot("employed_by_org", "org", "Non-state organization (company, NGO, think tank, media outlet, private "
+             "university) that currently employs the person. Null if the person is employed by a state body.",
+             "", ["employer_org"]),
+        Slot("employed_by_state", "org", "State / government body (ministry, municipality, state agency, public "
+             "university) that currently directly employs the person. Null if employed by a non-state organization; "
+             "a consulting, advisory or liaison relationship alone does not count.", "", ["state_employer"]),
+        Slot("loc_was", "location", "Place where the person was previously based (before the latest move).", "",
+             ["previous_location"]),
+        Slot("loc_now", "location", "Place where the person is currently based.", "", ["current_location"]),
+        Slot("loc_future", "location", "Place where the person is confirmed to be going to be based in the future "
+             "(not a rejected or merely hypothetical option).", "", ["future_location"]),
+    ], "employed_by_org", "id_number"),
+    Schema("supply_relation", "supply_deal", "A supply deal: a specific item / service / consignment being supplied.", [
+        Slot("ref_id", "id", "The deal's own reference / order / contract number (not message, ticket, invoice "
+             "or phone numbers).", "", ["order_no", "reference"]),
+        Slot("supplier_org", "org", "Organization that currently supplies the item or service (not a former, "
+             "rejected or merely proposed supplier, nor a subcontractor or carrier).", "", ["supplier", "vendor"]),
+        Slot("buyer_org", "org", "Organization that receives / pays for the item or service.", "", ["buyer", "client"]),
+        Slot("loc_was", "location", "Place where the item was previously located / delivered before the latest change.",
+             "", ["previous_location"]),
+        Slot("loc_now", "location", "Place where the item is currently located / is currently delivered.", "",
+             ["current_location"]),
+        Slot("loc_future", "location", "Place where the item is confirmed to be delivered / moved in the future "
+             "(not rejected or hypothetical).", "", ["future_location"]),
+    ], "buyer_org", "ref_id"),
+]}
+
+
 def gen_value(schema: Schema, slot: Slot, rng: random.Random, lang: str) -> dict:
     """Return {'value': surface, 'iso': iso-date|None}."""
     if slot.gen == "date":
@@ -147,4 +182,4 @@ def schema_from_dict(sid: str, d: dict) -> Schema:
 def schema_of(sample: dict) -> Schema:
     if sample.get("schema"):
         return schema_from_dict(sample["schema_id"], sample["schema"])
-    return SCHEMAS[sample["schema_id"]]
+    return INSS_V3_SCHEMAS.get(sample["schema_id"]) or SCHEMAS[sample["schema_id"]]

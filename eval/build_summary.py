@@ -15,6 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "train"))
+from hf_data import resolve_path  # noqa: E402
 from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate  # noqa: E402
 
@@ -67,7 +69,7 @@ EVAL_IDS = {"pilot": "data/pilot/export/pilot_all.jsonl", "grpo_dev": "data/stag
 
 
 def read_jsonl(p):
-    return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+    return [json.loads(l) for l in open(resolve_path(p), encoding="utf-8") if l.strip()]  # preds/outputs pass through
 
 
 def samples_for(set_name: str) -> list[dict]:

@@ -19,6 +19,7 @@ from transformers import AutoTokenizer  # noqa: E402
 from trl import ModelConfig, SFTConfig, SFTTrainer, TrlParser, get_peft_config  # noqa: E402
 
 from data import load_replay, mix, read_jsonl, to_prompt_completion  # noqa: E402
+from hf_data import data_exists  # noqa: E402
 
 log = logging.getLogger("sft")
 
@@ -50,7 +51,7 @@ def main():
     log.info("train rows: task=%d replay=%d -> %d", len(task), len(replay), len(train))
     log.info("example prompt tail:\n%s\nexample completion:\n%s", train[0]["prompt"][-400:], train[0]["completion"][:400])
     evald = None
-    if args.eval_files and os.path.exists(args.eval_files.split(",")[0]):
+    if args.eval_files and data_exists(args.eval_files.split(",")[0].strip()):
         evald = Dataset.from_list(to_prompt_completion(read_jsonl(args.eval_files)[: args.max_eval_samples], tok,
                                                        args.enable_thinking))
 

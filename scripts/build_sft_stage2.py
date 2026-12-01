@@ -1,6 +1,6 @@
 """Assemble data/sft_stage2/train.jsonl: stage-2 CoT rows (minus eval ids/near-dups) + INSS CoT rows + 25% replay.
 
-  python scripts/build_sft_stage2.py [--inss data/hard_inss/cot/sft_cot_train.jsonl]
+  python scripts/build_sft_stage2.py [--inss data/hard_inss/cot/sft_cot_train.jsonl data/hard_inss3/cot/sft_cot_train.jsonl]
 """
 from __future__ import annotations
 
@@ -13,13 +13,15 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "train"))
+from hf_data import data_exists, resolve_path  # noqa: E402
 from re_synth.teacher_cot import _ngrams, max_overlap  # noqa: E402
 
 OUT = Path("data/sft_stage2")
 
 
 def rd(p):
-    return [json.loads(l) for l in Path(p).open(encoding="utf-8")] if Path(p).exists() else []
+    return [json.loads(l) for l in Path(resolve_path(p)).open(encoding="utf-8")] if data_exists(p) else []
 
 
 def parent(i):
@@ -50,11 +52,14 @@ def dup_factor(r, ov):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--inss", default="data/hard_inss/cot/sft_cot_train.jsonl")
+    ap.add_argument("--inss", nargs="+", default=["data/hard_inss/cot/sft_cot_train.jsonl",
+                                                  "data/hard_inss3/cot/sft_cot_train.jsonl"],
+                    help="INSS CoT files (missing ones are skipped; hard_inss3 CoT comes from re_synth teacher-cot)")
     ap.add_argument("--thr", type=float, default=0.5)
     a = ap.parse_args()
     ev_ids, ev_texts = set(), []
-    for f in ("data/stage_2_RL_GRPO/grpo_dev.jsonl", "data/test_long/test_long.jsonl", "data/hard_inss/dev.jsonl"):
+    for f in ("data/stage_2_RL_GRPO/grpo_dev.jsonl", "data/test_long/test_long.jsonl", "data/hard_inss/dev.jsonl",
+              "data/hard_inss3/eval.jsonl"):
         for r in rd(f):
             ev_ids.add(parent(r["id"]))
             ev_texts.append(r["text"])
@@ -76,7 +81,7 @@ def main():
 
     s2 = rd("data/stage_2_RL_GRPO/cot_he/sft_cot_train.jsonl") + rd("data/stage_2_RL_GRPO/cot_fa/sft_cot_train.jsonl")
     s2k, s2d = clean(s2, "stage2_synth")
-    inss = [{**r, "meta": {**r["meta"], "source": "inss"}} for r in rd(a.inss)]
+    inss = [{**r, "meta": {**r["meta"], "source": "inss"}} for p in a.inss for r in rd(p)]
     rep = rd("data/synth_hefa/sft_cot_train.jsonl")
     rng = random.Random(0)
     rep = rng.sample(rep, k=round(len(rep) * 0.25))

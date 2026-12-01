@@ -26,6 +26,8 @@ from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate, parse_prediction_lenient, sample_f1, score_sample, slot_types_for  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "eval"))
+sys.path.insert(0, str(ROOT / "train"))
+from hf_data import data_exists, resolve_path  # noqa: E402
 from error_analysis import render_model_errors, ADJ, ADJ_SUB, CAT_DESC, CATS, HC_DESC, ROOTS, analyze, audit_verdict, load_audit, verdict_label  # noqa: E402
 
 LENIENT_LEGEND = (
@@ -121,7 +123,7 @@ FLAG_DESC = {
 
 
 def read_jsonl(p):
-    return [json.loads(l) for l in Path(p).open(encoding="utf-8") if l.strip()]
+    return [json.loads(l) for l in Path(resolve_path(p)).open(encoding="utf-8") if l.strip()]
 
 
 def groups_of(s: dict, tier: str | None) -> list[str]:
@@ -243,10 +245,10 @@ def main():
     a = ap.parse_args()
 
     samples = read_jsonl(a.samples)
-    if a.eval_ids and Path(a.eval_ids).exists():
+    if a.eval_ids and data_exists(a.eval_ids):
         keep = {r["id"] for r in read_jsonl(a.eval_ids)}
         samples = [s for s in samples if s["id"] in keep]
-    tiers = json.loads(Path(a.tiers).read_text()) if a.tiers and Path(a.tiers).exists() else {}
+    tiers = json.loads(Path(resolve_path(a.tiers)).read_text()) if a.tiers and data_exists(a.tiers) else {}
     models = dict(m.split("=", 1) for m in a.model)
     notes = dict(n.split("=", 1) for n in a.note)
     NOTES.update(notes)
