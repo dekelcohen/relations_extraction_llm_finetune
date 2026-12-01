@@ -117,9 +117,14 @@ for subset in verified diagnostic; do
     status=distance_only_reject; dataset=hard_inss3_distance_diagnostic
   fi
   section=err4b_inss3_$subset
+  refs=()
+  for ref in qwen3-4b-inss3-base llama-3.3-70b-inss3; do
+    ref_preds=$E/$ref.$subset.preds.jsonl
+    if [ -f "$ref_preds" ]; then refs+=(--model "$ref=$ref_preds" --ref "$ref"); fi
+  done
   python eval/append_errors.py --report outputs/report/pilot_compare.html --id "$section" --after "$after" \
     --title "$title" --rows data/hard_inss3_distance_mix/test.jsonl --verification-status "$status" \
-    --model "$ins3=$preds" --em "$ins3" --viewer_url "$VURL" --viewer_dataset "$dataset"
+    --model "$ins3=$preds" "${refs[@]}" --em "$ins3" --viewer_url "$VURL" --viewer_dataset "$dataset"
   after=$section
 done
 python eval/strong_gap.py --report outputs/report/pilot_compare.html --viewer_url $VURL   # 27B errors where Sonnet AND Llama are right

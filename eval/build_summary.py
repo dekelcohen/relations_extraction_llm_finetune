@@ -57,7 +57,16 @@ MODELS = {
     "sonnet-5.5": {"pilot": ROOT / "data/pilot/preds_strong.jsonl", "grpo_dev": ROOT / "data/stage_2_RL_GRPO/preds_strong.jsonl",
                    "test_long": ROOT / "data/test_long/preds_strong.jsonl"},
 }
-SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss"]
+SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
+        "INSS 3 verified", "INSS 3 diagnostic"]
+for label, stem in (
+    ("Qwen3-4B base (INSS 3)", "qwen3-4b-inss3-base"),
+    ("Qwen3-4B stage 2 + INSS 3", "qwen3-4b-inss3-stage2-plus"),
+    ("llama-3.3-70b", "llama-3.3-70b-inss3"),
+):
+    MODELS.setdefault(label, {}).update({
+        f"INSS 3 {subset}": E / f"{stem}.{subset}.preds.jsonl" for subset in ("verified", "diagnostic")
+    })
 
 SAMPLE_SRC = {
     "pilot": ("data/pilot/samples.jsonl",), "grpo_dev": ("data/stage_2_RL_GRPO/samples_he.jsonl", "data/stage_2_RL_GRPO/samples_fa.jsonl"),
@@ -163,6 +172,9 @@ def main():
             row[s] = v
         p = by_set.get("test_long")
         row["test_long (70, no trunc)"] = slot_f1(cache["test_long"], p, keep70) if p and p.exists() else None
+        for s in ("INSS 3 verified", "INSS 3 diagnostic"):
+            p = by_set.get(s)
+            row[s] = metrics_slot_f1(p) if p and p.exists() else None
         table[label] = row
 
     def fmt(v):
@@ -179,6 +191,7 @@ def main():
         "test_long = 80 held-out long realistic docs, he+fa (never trained on); <b>test_long (70, no trunc)</b> = the same "
         "set minus the 10 docs where qwen3-4b-ft (s2) hit the token limit, so every model is compared on the identical 70 docs; "
         "hard_inss = 39 hard INSS-hosted docs, he+fa, up to 9.6k chars (never trained on). "
+        "INSS 3 verified = 22 held-out documents; INSS 3 diagnostic = 15 held-out documents with unverified labels. "
         "Bold/shaded = best in that column. &ndash; = not run on that set.</p>"
         "<table><tr><th>model</th>" + "".join(f"<th>{html.escape(s)}</th>" for s in SETS) + "</tr>" + rows + "</table>")
 
