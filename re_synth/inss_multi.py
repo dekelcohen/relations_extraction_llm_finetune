@@ -50,8 +50,9 @@ TAGS = {
     "far_title": "FAR TITLE: a person's job title / a deal's item description appears only in a roster, signature or "
                  "heading at least 1500 characters before (or after) the sentences where the same entity's other "
                  "facts are given; the later mentions use only the name.",
-    "far_heading_org": "FAR HEADING: a section heading / letterhead names the employer, state body, supplier or buyer "
-                       "that governs the entries 1500+ characters below; it is not repeated next to the entries.",
+    "far_heading_org": "FAR HEADING: a heading, mid-document sub-title or metadata line ('Division: ...', 'Owner: ...', "
+                       "'Location: ...') names the employer, state body, supplier, buyer or owner that governs the entries "
+                       "1500+ characters below; it is not repeated next to the entries.",
     "id_distractors": "ID DISTRACTORS: message-ids, ticket numbers, invoice / PO numbers, phone numbers, another "
                       "person's staff number that look like the real id; only one number per entity is its true id.",
     "near_id_pair": "ADJACENT ID PAIR: for at least 3 records, the true id and a second id-like number (zip / postal code, "
@@ -228,13 +229,35 @@ but realistic Iranian organizations. Facts about real organizations stay routine
 Iranian-made products that may appear as supplied / used items: {', '.join(spec['products'])}."""
 
 
+FAR_STYLES = [
+    "TOP HEADING: a report title / letterhead / section heading at the start ('Report from <org>:', 'Staff of <body> - Q3 list') "
+    "governs the entries far below it.",
+    "MID-DOC SUB-TITLE: a sub-heading half-way through the document (in a later message or an attachment) opens a new "
+    "section ('-- <org> / Bushehr site --') and governs the entries 20+ lines further down.",
+    "TOP METADATA BLOCK: key-value lines at the top of a message or form ('Location: <place>', 'Division: <org unit>', "
+    "'Owner: <org>', 'Project: ...') that apply to the entries listed much later in that message.",
+    "MID-DOC METADATA BLOCK: a forwarded form / attachment header in the middle of the document with key-value lines "
+    "('Division: ...', 'Site: ...', 'Operator: ...') applying to entries that come 20+ lines later.",
+    "PLAIN FAR MENTION: no heading at all; the value appears once in running prose next to the entity name ('<name>, the "
+    "procurement head at <org>, ...'), and the entity's other facts come many paragraphs later by name only.",
+    "VALUE AFTER FACTS: the facts come first by name; the value appears only much later (closing roster, appendix table, "
+    "signature list or a late correction).",
+]
+
+
+def _far_styles(spec: dict) -> str:
+    """Two distance styles per doc (deterministic per id) so far values are not always a heading at the top."""
+    rng = random.Random(f"far-{spec['id']}")
+    return "\n".join(f"- {s}" for s in rng.sample(FAR_STYLES, 2))
+
+
 def _far_employer_line(spec: dict) -> str:
     if spec["schema_id"] != "person_affiliation" or "far_heading_org" not in spec["tags"]:
         return ""
-    return ("FAR EMPLOYER: for at least 2 people the employer (employed_by_org or employed_by_state) is named ONLY in a section\n"
-            "heading / report title / letterhead (e.g. 'Report from <org>:' or 'Staff of <state body> – quarterly list'), then\n"
-            "20+ lines (1500+ characters) later the person's facts are given by name ('<name> said ... moved to ...') without\n"
-            "repeating the employer near them.\n")
+    return ("FAR EMPLOYER: for at least 2 people the employer (employed_by_org or employed_by_state) is named ONLY ONCE, in a\n"
+            "heading / sub-title / metadata line ('Division: ...', 'Report from <org>:') or a single prose mention, and 20+ lines\n"
+            "(1500+ characters) away the person's facts are given by name ('<name> said ... moved to ...') without repeating\n"
+            "the employer near them.\n")
 
 
 def build_prompt(spec: dict) -> str:
@@ -257,9 +280,10 @@ Report them in "email_meta" copied verbatim. Later messages repeat such headers.
 Content must be routine and non-harmful (no violence, no
 wrongdoing, no defamation, no operational security detail). Never use words like 'fictional'/'فرضی' inside the text.
 Long-distance information: for at least 2 records the {FAR_TEXT[spec['schema_id']]}
-is written exactly ONCE, in a roster / heading / letterhead next to the name, 1500+ characters away from every later sentence that
-gives that entity's other facts (locations, employer). Those later mentions use the name only: never repeat that value in a signature
-block, e-mail header, quoted reply or parenthesis anywhere near them.
+is written exactly ONCE, 1500+ characters (20+ lines) away from every sentence that gives that entity's other facts (locations,
+employer). Those other mentions use the name only: never repeat that value in a signature block, e-mail header, quoted reply or
+parenthesis anywhere near them. Realise the distance in these ways (mix them; not only at the top of the document):
+{_far_styles(spec)}
 {_far_employer_line(spec)}{refs}
 
 Schema (one record per distinct main entity of type "{sch.main_type}"; target {spec['n_records']} records):

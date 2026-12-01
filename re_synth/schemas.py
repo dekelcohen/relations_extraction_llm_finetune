@@ -132,9 +132,10 @@ _LOC_RULES = [
     "meeting venues, transit / stop-over cities, birthplaces, billing / postal addresses and the sender's signature city.",
     "Copy the place exactly as written at the fact (city, district, building or site name); never output two places in "
     "one value.",
-    "Long documents: one entity's facts may be 20+ lines apart (roster / heading at the top, facts below by name only). "
-    "Link them by the name; a section heading, report title or letterhead ('Report from <org>:', 'Fleet of <org> - list') "
-    "applies to every item under it until the next heading.",
+    "Long documents: one entity's facts may be 20+ lines apart, in either order (a roster, heading or single prose mention "
+    "far before or after the facts, which use the name only). Link them by the name. A heading, mid-document sub-title, "
+    "report title, letterhead or metadata line ('Report from <org>:', '-- <org> / Bushehr site --', 'Location: <place>', "
+    "'Division: <unit>', 'Owner: <org>') applies to every item under it until the next heading / block.",
     "Identifiers: {id} is the entity's own number only. Message-IDs, ticket / invoice / PO numbers of other things, "
     "phone numbers, postal / zip codes, national-card numbers and another entity's number written in the same sentence "
     "are NOT {id}. Example: 'Ali Navabi (staff no. EM-4471, postal code 14155-6619)' -> {id} = 'EM-4471'.",
