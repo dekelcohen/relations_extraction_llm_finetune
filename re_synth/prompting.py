@@ -23,12 +23,16 @@ GUIDELINES = [
 def render_user(schema_dict: dict, text: str, fewshot: list[dict] | None = None, guidelines: list[str] | None = None
                 ) -> str:
     g = guidelines if guidelines is not None else GUIDELINES
+    rules = schema_dict.get("instructions") or []
+    schema_dict = {k: v for k, v in schema_dict.items() if k != "instructions"}
     keys = ["main_entity"] + [s["name"] for s in schema_dict["slots"]]
     out = {"records": [{k: "..." for k in keys}]}
     parts = ["## Schema", json.dumps(schema_dict, ensure_ascii=False, indent=1), "## Guidelines",
-             "\n".join(f"- {x}" for x in g),
-             "## Output format", f"Return a JSON object: {json.dumps(out, ensure_ascii=False)} "
-                                 "(use null for missing slots; {\"records\": []} if no such entity)."]
+             "\n".join(f"- {x}" for x in g)]
+    if rules:
+        parts += ["## Schema-specific rules", "\n".join(f"- {x}" for x in rules)]
+    parts += ["## Output format", f"Return a JSON object: {json.dumps(out, ensure_ascii=False)} "
+                                  "(use null for missing slots; {\"records\": []} if no such entity)."]
     for i, ex in enumerate(fewshot or []):
         parts += [f"## Example {i + 1}", "Document:\n<<<\n" + ex["text"] + "\n>>>",
                   "Output:\n" + json.dumps(ex["output"], ensure_ascii=False)]

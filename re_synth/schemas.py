@@ -25,16 +25,20 @@ class Schema:
     slots: list[Slot]
     container_slot: str  # slot holding the containing org (H6)
     id_slot: str | None = None
+    instructions: list[str] = field(default_factory=list)  # schema-specific rules; "{slot}" = slot name (rename-safe)
 
     def slot(self, name: str) -> Slot:
         return next(s for s in self.slots if s.name == name)
 
     def to_prompt_dict(self, rename: dict | None = None, drop_defs: bool = False) -> dict:
         rename = rename or {}
+        names = {s.name: rename.get(s.name, s.name) for s in self.slots}
         return {
             "main_entity": {"type": self.main_type, **({} if drop_defs else {"definition": self.main_definition})},
             "slots": [{"name": rename.get(s.name, s.name), "type": s.type,
                        **({} if drop_defs else {"definition": s.definition})} for s in self.slots],
+            **({"instructions": [x.format(**names) for x in self.instructions]}
+               if self.instructions and not drop_defs else {}),
         }
 
 
@@ -121,6 +125,22 @@ SCHEMAS: dict[str, Schema] = {s.id: s for s in [
 ]}
 
 
+_LOC_RULES = [
+    "Locations: {loc_was} = the base before the latest move, {loc_now} = the current base, {loc_future} = a CONFIRMED "
+    "next base. Read the whole thread: a later message / correction supersedes earlier ones (yesterday's 'now' becomes "
+    "{loc_was} after a confirmed move). Rejected, proposed, 'if approved' or cancelled places are null, and so are "
+    "meeting venues, transit / stop-over cities, birthplaces, billing / postal addresses and the sender's signature city.",
+    "Copy the place exactly as written at the fact (city, district, building or site name); never output two places in "
+    "one value.",
+    "Long documents: one entity's facts may be 20+ lines apart (roster / heading at the top, facts below by name only). "
+    "Link them by the name; a section heading, report title or letterhead ('Report from <org>:', 'Fleet of <org> - list') "
+    "applies to every item under it until the next heading.",
+    "Identifiers: {id} is the entity's own number only. Message-IDs, ticket / invoice / PO numbers of other things, "
+    "phone numbers, postal / zip codes, national-card numbers and another entity's number written in the same sentence "
+    "are NOT {id}. Example: 'Ali Navabi (staff no. EM-4471, postal code 14155-6619)' -> {id} = 'EM-4471'.",
+    "Real, well-known public figures quoted in reading lists or press clips are not records.",
+]
+
 # Relation-style schemas for the long INSS-hard-v3 documents (LLM-written; no lexicon generators).
 # Kept out of SCHEMAS so the synthetic generators that sample SCHEMAS are unaffected; schema_of() resolves both.
 INSS_V3_SCHEMAS: dict[str, Schema] = {s.id: s for s in [
@@ -139,7 +159,19 @@ INSS_V3_SCHEMAS: dict[str, Schema] = {s.id: s for s in [
         Slot("loc_now", "location", "Place where the person is currently based.", "", ["current_location"]),
         Slot("loc_future", "location", "Place where the person is confirmed to be going to be based in the future "
              "(not a rejected or merely hypothetical option).", "", ["future_location"]),
-    ], "employed_by_org", "id_number"),
+    ], "employed_by_org", "id_number", [x.replace("{id}", "{id_number}") for x in _LOC_RULES] + [
+        "One record per named person whose employment or base is described (not people only mentioned as senders, "
+        "authors or quoted public figures). main_entity = the person's name as written at their facts.",
+        "Exactly one of {employed_by_org} / {employed_by_state} is normally non-null: a ministry, municipality, governorate, "
+        "state company / agency or public university goes to {employed_by_state}; a company, NGO, think tank, media "
+        "outlet or private university goes to {employed_by_org}. Secondment, consulting, advisory, liaison or a "
+        "former employer does NOT count; a sponsor, host or e-mail domain is not an employer.",
+        "{role} is the current job title as written for that person (often only in a roster or signature far from the "
+        "other facts); not the title of a former job or of another person.",
+        "Example: 'Staff of Mapna Group - Kish office' (heading) ... 30 lines later: 'Sara Rahimi, now on loan to the "
+        "Ministry of Energy as advisor, moved from Bandar Abbas to Kish' -> {employed_by_org}='Mapna Group', "
+        "{employed_by_state}=null, {loc_was}='Bandar Abbas', {loc_now}='Kish'.",
+    ]),
     Schema("supply_relation", "supply_deal", "A supply deal: a specific item / service / consignment being supplied.", [
         Slot("ref_id", "id", "The deal's own reference / order / contract number (not message, ticket, invoice "
              "or phone numbers).", "", ["order_no", "reference"]),
@@ -152,7 +184,45 @@ INSS_V3_SCHEMAS: dict[str, Schema] = {s.id: s for s in [
              ["current_location"]),
         Slot("loc_future", "location", "Place where the item is confirmed to be delivered / moved in the future "
              "(not rejected or hypothetical).", "", ["future_location"]),
-    ], "buyer_org", "ref_id"),
+    ], "buyer_org", "ref_id", [x.replace("{id}", "{ref_id}") for x in _LOC_RULES] + [
+        "One record per supply deal (a specific item / service / consignment); main_entity = the item / consignment name "
+        "as written (e.g. '40 Saipa Shahin cars', 'MRI consumables, lot 3').",
+        "{supplier_org} = the organization that CURRENTLY supplies it. A replaced supplier, a rejected or merely proposed "
+        "bidder, a subcontractor, manufacturer, carrier / forwarder or broker is not the supplier. {buyer_org} = the "
+        "organization that receives / pays, not the end-user department of another org or the consignee warehouse.",
+        "A supplier / buyer named only in a section heading or letterhead above a list of orders applies to those orders.",
+        "Locations describe where the ITEM was / is / will be delivered or stationed, not where the companies are based.",
+    ]),
+    Schema("asset_custody", "asset", "A specific physical asset named in the document (vehicle, building / office / "
+           "warehouse, generator, machine, vessel, container) and who owns / operates it and where it is.", [
+        Slot("asset_id", "id", "The asset's own identifier: licence plate, VIN / chassis no., land-registry / building "
+             "no., serial or hull no. (not message, ticket, invoice, phone or postal-code numbers).", "",
+             ["plate", "registry_no", "serial_no"]),
+        Slot("owner_org", "org", "Non-state organization (company, NGO, cooperative, private university) that currently "
+             "owns the asset. Null if the owner is a state body.", "", ["owner"]),
+        Slot("owner_state", "org", "State / government body (ministry, municipality, state company / agency, public "
+             "university) that currently owns the asset. Null if the owner is non-state.", "", ["state_owner"]),
+        Slot("operator_org", "org", "Organization (state or non-state) that currently operates / uses / holds custody "
+             "of the asset, when stated (lessee, contractor, user unit); may equal the owner.", "", ["operator", "lessee"]),
+        Slot("loc_was", "location", "Place where the asset was previously located / based before the latest move.", "",
+             ["previous_location"]),
+        Slot("loc_now", "location", "Place where the asset is currently located / based.", "", ["current_location"]),
+        Slot("loc_future", "location", "Place where the asset is confirmed to be moved / based in the future "
+             "(not rejected or hypothetical).", "", ["future_location"]),
+    ], "owner_org", "asset_id", [x.replace("{id}", "{asset_id}") for x in _LOC_RULES] + [
+        "One record per specific physical asset (a vehicle, building / office / warehouse, generator, machine, vessel, "
+        "container); main_entity = its name as written (e.g. 'white Toyota Hilux', 'Block C guest-house', "
+        "'500 kVA generator #2'). Not asset classes or whole fleets.",
+        "Owner: exactly one of {owner_org} (non-state) / {owner_state} (ministry, municipality, state company / agency, "
+        "public university) is normally non-null. {operator_org} = who currently uses / operates / leases / holds custody "
+        "(may be state or non-state, may equal the owner). A former owner, seller, broker, insurer, maintenance / repair "
+        "contractor, manufacturer or the driver's employer when not stated as operator are none of these.",
+        "An owner named only in a heading ('Vehicles registered to Tehran Municipality:') applies to every asset listed "
+        "under it, even if the asset's move is reported many lines later.",
+        "Example: 'Fleet of Tehran Municipality' (heading) ... later: 'the white Hilux (plate 22-ب-458-11) leased to Kayson "
+        "Co. moved from Karaj to Qom' -> {asset_id}='22-ب-458-11', {owner_state}='Tehran Municipality', {owner_org}=null, "
+        "{operator_org}='Kayson Co.', {loc_was}='Karaj', {loc_now}='Qom'.",
+    ]),
 ]}
 
 

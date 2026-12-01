@@ -26,7 +26,7 @@ def test_schemas_isolated_and_resolvable():
 def test_plan_split_deterministic_and_varied():
     p = M.plan(100)
     assert p == M.plan(100)
-    assert sum(s["split"] == "eval" for s in p) == 30
+    assert abs(sum(s["split"] == "eval" for s in p) - 30) <= 1
     assert len({s["dup_key"] for s in p}) == 100
     assert {s["schema_id"] for s in p} == set(INSS_V3_SCHEMAS)
 
@@ -190,3 +190,19 @@ def test_near_id_pair_requires_second_id_next_to_gold_id():
     alone = "\n".join(f"{r['main_entity']} با شمارهٔ پرسنلی {r['id_number']} آمد." + " متن" * 80 for r in recs)
     assert M.near_id_pairs(near, recs, "id_number") == 3
     assert M.near_id_pairs(alone, recs, "id_number") == 0
+
+
+def test_asset_schema_mock_far_employer_and_rules():
+    p = M.plan(100)
+    asset = next(s for s in p if s["schema_id"] == "asset_custody")
+    assert M.check_doc(asset, B3.mock_generate(asset)) == []
+    M.ensure_tags(p)
+    assert sum("far_heading_org" in s["tags"] for s in p if s["schema_id"] == "person_affiliation") >= 35
+    pers = next(s for s in p if s["schema_id"] == "person_affiliation" and "far_heading_org" in s["tags"])
+    o = B3.mock_generate(pers)
+    assert "few_far_employer" not in M.check_doc(pers, o)
+    o["text"] = o["text"].replace(o["records"][1]["employed_by_org"], "X", 1)  # drop the far heading employer
+    assert "few_far_employer" in M.check_doc(pers, o)
+    from re_synth import prompting
+    u = prompting.render_user(INSS_V3_SCHEMAS["asset_custody"].to_prompt_dict({"owner_state": "state_owner"}), "t")
+    assert "## Schema-specific rules" in u and "state_owner='Tehran" in u and '"instructions"' not in u

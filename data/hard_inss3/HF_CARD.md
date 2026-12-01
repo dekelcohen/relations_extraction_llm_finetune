@@ -46,4 +46,53 @@ In code, paths resolve through `train.hf_data.resolve_path("data/hard_inss3/trai
 **Notes**
 - Raw articles are copyrighted INSS content, kept for internal research only. Do not make this repo public.
 - People and facts in the samples are fictional. Real names appear only as cited distractors or in name pools.
-- `hard_inss3` grows to 100 docs (80 train / 20 eval). Its row count is in `meta.jsonl`; pinned revisions are in `hf_datasets.json`.
+- `hard_inss3` grows to 100 docs (≈67 train / 33 eval). Its row count is in `meta.jsonl`; pinned revisions are in `hf_datasets.json`. Generation state (`plan.jsonl`, `attempts.jsonl` with every rejected candidate and its reasons, `ledger.jsonl`) is also in `hard_inss3/` for provenance.
+
+## hard_inss3 schemas
+
+Each row's `prompt` holds the schema, the slot definitions and the schema-specific rules.
+
+| schema | main entity | slots | docs |
+|---|---|---|---|
+| `person_affiliation` | person | `id_number`, `role`, `employed_by_org` (non-state) XOR `employed_by_state`, `loc_was/now/future` | 45 |
+| `supply_relation` | supply deal | `ref_id`, `supplier_org` (current), `buyer_org`, `loc_was/now/future` | 30 |
+| `asset_custody` | vehicle / building / equipment / vessel | `asset_id`, `owner_org` XOR `owner_state`, `operator_org`, `loc_was/now/future` | 25 |
+
+Hard features in every doc:
+- Long e-mail threads of 4.5k–14k chars.
+- Orgs, titles and employers given only in a heading or roster 1500+ chars from the facts.
+- Location timelines across forwarded messages.
+- Look-alike ids next to the true id.
+- Verbatim decoys and real Iranian organizations; people are fictional.
+
+<!-- QA:BEGIN (auto: build_hard_inss3.py export) -->
+## Quality / reliability (hard_inss3)
+
+Accepted **11** / 100 planned docs ({'train': 8, 'eval': 3}; {'person_affiliation': 9, 'supply_relation': 1, 'asset_custody': 1}). These came from 15 generation attempts, so **27% of candidates were rejected** (4 provider errors were retried and are not counted).
+
+| stage | candidates rejected | share of attempts |
+|---|---|---|
+| programmatic checks | 4 | 27% |
+| of which novelty (overlap with sources) | 0 | 0% |
+| blind judge F1 < 0.7 | 0 | 0% |
+
+**Blind judge agreement on accepted docs** (independent model re-extracts, strict F1 vs gold): mean **0.974**, min 0.920, median 0.986, F1 = 1.0 on 45%, ≥ 0.9 on 100%. Judge-rejected candidates scored -.
+
+Re-judge with GPT Sol 6.2 of docs first judged by Terra: 8 re-judged, 8 confirmed.
+
+Generator of accepted docs: `aws-eu.anthropic.claude-sonnet-5-5` 11 (Bedrock Sonnet 5.5 is the primary; `copilot-gpt-6.2-sol` is the fallback used only during Bedrock outages, so judge independence is weaker for those docs).
+
+Top programmatic reject reasons: `few_far_role` 4, `no_long_distance_fact` 2.
+
+Every accepted doc passed all of these checks:
+
+- Gold values must occur character-for-character in the text (no normalisation, no attached prepositions).
+- Each slot needs its minimum count of non-null values; distinct orgs per doc; ≥1 null slot next to a tempting value; ≥4 verbatim decoys (none equal to gold); no duplicate entities or ids.
+- Long distance: ≥1 fact ≥1200 chars from its entity's other facts, and ≥2 records whose title / org / employer sits ≥1500 chars away (heading / roster).
+- Tag features are enforced where measurable (e.g. adjacent id pair: ≥3 records with true id + another id-like number close by).
+- E-mail metadata (From/To with dept + org) is verified against the text. No leakage words ('fictional', 'فرضی'). Length 4.5k-14k chars, Persian script ratio ≥0.5.
+- Real public figures only as cited distractors (name + fact + host on one line); INSS / Iran International never gold.
+- Novelty: 6-gram containment <0.08 against all INSS articles, hard_inss2 texts and the other accepted docs.
+- Blind judge: a different model family (GPT Sol 6.2; generator = Sonnet 5.5) extracts from the text alone, with the production prompt and no gold. The doc is accepted only if strict F1 vs gold ≥ 0.7. Below that, the doc is rejected and regenerated.
+
+<!-- QA:END -->

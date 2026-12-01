@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -59,6 +60,15 @@ def corpus_of_existing(root: Path = Path("data")) -> dict[str, set]:
     raw articles/chunks when present. Rows are deduplicated by text."""
     c, seen = {}, set()
     files = sorted((root / "hard_inss").glob("*.jsonl")) + sorted((root / "raw" / "inss").glob("*.jsonl"))
+    try:  # files pruned locally (HF = single source) are read from the HF cache
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "train"))
+        import hf_data
+        for g in ("hard_inss", "raw/inss"):
+            for f in hf_data._manifest()[g]["files"]:
+                if f.endswith(".jsonl") and not (root / g / f).exists():
+                    files.append(Path(hf_data.resolve_path(f"data/{g}/{f}")))
+    except Exception as e:  # noqa: BLE001
+        print("WARN novelty corpus: HF files unavailable:", repr(e)[:150])
     for p in files:
         for r in read(p):
             t = r.get("text")
@@ -127,8 +137,13 @@ def mock_generate(spec: dict) -> dict:
         r = {"main_entity": main}
         if person:
             r |= {"id_number": f"EMP-{tag}-{rng.randint(100, 999)}", "role": f"سرپرست بخش {tag}",
-                  "employed_by_org": None if i % 3 == 0 else orgs[i % 4],
+                  "employed_by_org": None if i % 3 == 0 else (f"مؤسسه سرفصل {tag}" if i < 2 else orgs[i % 4]),
                   "employed_by_state": f"وزارت نمونه {tag}" if i % 3 == 0 else None,
+                  "loc_was": pl[0] if i % 2 else None, "loc_now": pl[1], "loc_future": pl[2] if i % 2 else None}
+        elif spec["schema_id"] == "asset_custody":
+            r |= {"asset_id": f"VIN-{tag}-{rng.randint(100, 999)}", "owner_org": None if i % 3 == 0 else orgs[i % 4],
+                  "owner_state": f"شهرداری نمونه {tag}" if i % 3 == 0 else None,
+                  "operator_org": f"اپراتور سرفصل {tag}" if i < 2 else orgs[(i + 1) % 4],
                   "loc_was": pl[0] if i % 2 else None, "loc_now": pl[1], "loc_future": pl[2] if i % 2 else None}
         else:
             r |= {"ref_id": f"PO-{tag}-{rng.randint(100, 999)}", "supplier_org": orgs[i % 4],
@@ -164,7 +179,7 @@ ERR = ("provider_error", "judge_error")
 def run_one(spec, a, out, corpus, state):
     prior = [r for r in read(out / "attempts.jsonl") if r["id"] == spec["id"]]
     real = [r for r in prior if r["status"] not in ERR and not r.get("rejudge")]
-    if spec["id"] in accepted(prior) or len(real) >= a.max_attempts or len(prior) - len(real) >= 3:
+    if spec["id"] in accepted(prior) or len(real) >= a.max_attempts or len(prior) - len(real) >= getattr(a, "max_errors", 3):
         return
     attempt = len(real)
     row = {"id": spec["id"], "attempt": attempt, "model": a.model}
@@ -302,6 +317,84 @@ def cmd_export(a):
                          [x["url"] for x in pool_src] if "real_org_pool" in s else []),
                      "accessed": M.ACCESSED})
     (out / "meta.jsonl").write_text("".join(json.dumps(m, ensure_ascii=False) + "\n" for m in meta), encoding="utf-8")
+    qa = quality_report(out)
+    for md in ("README.md", "HF_CARD.md"):
+        put_section(out / md, qa)
+    print(qa)
+
+
+QA_BEGIN, QA_END = "<!-- QA:BEGIN (auto: build_hard_inss3.py export) -->", "<!-- QA:END -->"
+CHECKS = [
+    "Gold values must occur character-for-character in the text (no normalisation, no attached prepositions).",
+    "Each slot needs its minimum count of non-null values; distinct orgs per doc; ≥1 null slot next to a tempting value; ≥4 verbatim decoys "
+    "(none equal to gold); no duplicate entities or ids.",
+    "Long distance: ≥1 fact ≥1200 chars from its entity's other facts, and ≥2 records whose title / org / employer sits ≥1500 chars "
+    "away (heading / roster).",
+    "Tag features are enforced where measurable (e.g. adjacent id pair: ≥3 records with true id + another id-like number close by).",
+    "E-mail metadata (From/To with dept + org) is verified against the text. No leakage words ('fictional', 'فرضی'). Length 4.5k-14k chars, "
+    "Persian script ratio ≥0.5.",
+    "Real public figures only as cited distractors (name + fact + host on one line); INSS / Iran International never gold.",
+    "Novelty: 6-gram containment <0.08 against all INSS articles, hard_inss2 texts and the other accepted docs.",
+    "Blind judge: a different model family (GPT Sol 6.2; generator = Sonnet 5.5) extracts from the text alone, with the "
+    "production prompt and no gold. The doc is accepted only if strict F1 vs gold ≥ 0.7. Below that, the doc is rejected and regenerated.",
+]
+
+
+def _issue_kind(s: str) -> str:
+    s = re.sub(r"^r\d+\.", "", s.split(":")[0])
+    return re.sub(r"^r\d+_", "", s)
+
+
+def quality_report(out: Path) -> str:
+    """Markdown QA section: rejection funnel, issue histogram and blind-judge agreement of the accepted docs."""
+    from collections import Counter
+    rows = read(out / "attempts.jsonl")
+    specs = {s["id"]: s for s in read(out / "plan.jsonl")}
+    acc = accepted(rows)
+    gens = [r for r in rows if not r.get("rejudge") and r["status"] not in ERR]
+    prov = sum(r["status"] == "provider_error" for r in rows)
+    st = Counter(r["status"] for r in gens)
+    novelty = sum(any(i.startswith("dup_of") for i in r.get("issues", [])) for r in gens)
+    kinds = Counter(k for r in gens if r["status"] == "prog_fail" for k in {_issue_kind(i) for i in r["issues"]})
+    jf = [r["blind_f1"] for r in gens if r["status"] == "judge_fail"]
+    f1 = sorted(r["blind_f1"] for r in acc.values())
+    rej = [r for r in rows if r.get("rejudge")]
+    by_schema = Counter(specs[i]["schema_id"] for i in acc if i in specs)
+    split = Counter(specs[i]["split"] for i in acc if i in specs)
+    pct = lambda a, b: f"{100 * a / b:.0f}%" if b else "-"  # noqa: E731
+    L = [QA_BEGIN, "## Quality / reliability (hard_inss3)", "",
+         f"Accepted **{len(acc)}** / {len(specs)} planned docs ({dict(split)}; {dict(by_schema)}). "
+         f"These came from {len(gens)} generation attempts, so **{pct(len(gens) - len(acc), len(gens))} of candidates were "
+         f"rejected** ({prov} provider errors were retried and are not counted).", "",
+         "| stage | candidates rejected | share of attempts |", "|---|---|---|",
+         f"| programmatic checks | {st['prog_fail']} | {pct(st['prog_fail'], len(gens))} |",
+         f"| of which novelty (overlap with sources) | {novelty} | {pct(novelty, len(gens))} |",
+         f"| blind judge F1 < 0.7 | {st['judge_fail']} | {pct(st['judge_fail'], len(gens))} |", ""]
+    if f1:
+        L += [f"**Blind judge agreement on accepted docs** (independent model re-extracts, strict F1 vs gold): "
+              f"mean **{sum(f1) / len(f1):.3f}**, min {f1[0]:.3f}, median {f1[len(f1) // 2]:.3f}, "
+              f"F1 = 1.0 on {pct(sum(x == 1.0 for x in f1), len(f1))}, ≥ 0.9 on {pct(sum(x >= 0.9 for x in f1), len(f1))}. "
+              f"Judge-rejected candidates scored {('mean %.3f' % (sum(jf) / len(jf))) if jf else '-'}.", ""]
+    if rej:
+        L += [f"Re-judge with GPT Sol 6.2 of docs first judged by Terra: {len(rej)} re-judged, "
+              f"{sum(r['status'] == 'ok' for r in rej)} confirmed.", ""]
+    L += ["Generator of accepted docs: " + ", ".join(f"`{k}` {n}" for k, n in Counter(r["model"] for r in acc.values())
+                                                      .most_common()) + " (Bedrock Sonnet 5.5 is the primary; "
+          "`copilot-gpt-6.2-sol` is the fallback used only during Bedrock outages, so judge independence is weaker for "
+          "those docs).", ""]
+    if kinds:
+        L += ["Top programmatic reject reasons: " + ", ".join(f"`{k}` {n}" for k, n in kinds.most_common(10)) + ".", ""]
+    L += ["Every accepted doc passed all of these checks:", ""] + [f"- {c}" for c in CHECKS] + ["", QA_END]
+    return "\n".join(L)
+
+
+def put_section(p: Path, sec: str):
+    t = p.read_text(encoding="utf-8") if p.exists() else ""
+    if QA_BEGIN in t and QA_END in t:
+        t = t[:t.index(QA_BEGIN)] + sec + t[t.index(QA_END) + len(QA_END):]
+    else:
+        t = t.rstrip() + "\n\n" + sec + "\n"
+    p.write_text(t, encoding="utf-8")
 
 
 def cmd_preview(a):
@@ -350,6 +443,7 @@ def main():
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--min-f1", type=float, default=0.7, dest="min_f1")
     ap.add_argument("--max-attempts", type=int, default=2, dest="max_attempts")
+    ap.add_argument("--max-errors", type=int, default=3, dest="max_errors", help="provider errors per spec before it is skipped")
     ap.add_argument("--max-judge-calls", type=int, default=200, dest="max_judge_calls")
     ap.add_argument("--max-gen-calls", type=int, default=250, dest="max_gen_calls")
     ap.add_argument("--confirm-live", action="store_true", dest="confirm_live")

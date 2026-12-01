@@ -70,6 +70,9 @@ TAGS = {
                     "some non-state employees are seconded / consulting for a state body (employed_by_state must stay null).",
     "supplier_swap": "SUPPLIER SWAP: a supplier was replaced, a proposed supplier was rejected, a subcontractor "
                      "delivers for the real supplier; only the current supplier counts.",
+    "owner_vs_operator": "OWNER vs OPERATOR: some assets are owned by a state body and leased to / operated by a company "
+                         "(or the reverse); a former owner, a broker, an insurer or a maintenance contractor is neither "
+                         "the owner nor the operator.",
     "quoted_chain": "QUOTED CHAIN: '>'-quoted replies and corrections; the latest message supersedes earlier ones.",
     "table_far_header": "TABLE: a pipe-delimited text table (| a | b |) with 6+ rows whose column header appears only at "
                         "the top, including a 'previous' column and some empty cells.",
@@ -85,8 +88,17 @@ TAGS = {
                   "of the records, and no other claim about them is made.",
 }
 ALWAYS = {"person_affiliation": ["far_title", "loc_timeline", "state_vs_org"],
-          "supply_relation": ["far_heading_org", "loc_timeline", "supplier_swap"]}
-MIN_TAG_DOCS = {"near_id_pair": 30}  # forced onto new specs by ensure_tags (user: at least 25 docs)
+          "supply_relation": ["far_heading_org", "loc_timeline", "supplier_swap"],
+          "asset_custody": ["far_heading_org", "loc_timeline", "owner_vs_operator"]}
+SCHEMA_ONLY_TAGS = {"supplier_swap": "supply_relation", "owner_vs_operator": "asset_custody"}
+MIX = {"person_affiliation": 0.45, "supply_relation": 0.30, "asset_custody": 0.25}
+# forced onto new specs by ensure_tags: tag -> min docs overall, or (tag, schema) -> min docs of that schema
+MIN_TAG_DOCS = {"near_id_pair": 30, ("far_heading_org", "person_affiliation"): 35}
+FAR_SLOTS = {"person_affiliation": ["role"], "supply_relation": ["supplier_org", "buyer_org"],
+             "asset_custody": ["owner_org", "owner_state", "operator_org"]}
+ORG_SLOT = {"person_affiliation": "employed_by_org", "supply_relation": "supplier_org", "asset_custody": "operator_org"}
+FAR_TEXT = {"person_affiliation": "job title (role)", "supply_relation": "supplier / buyer organization",
+            "asset_custody": "owner / operator organization"}
 ID_LIKE_RE = re.compile(r"[A-Za-z]{0,5}[-/]?[0-9۰-۹][0-9۰-۹\-/]{3,}")
 NEAR_ID_CHARS, MIN_NEAR_ID_PAIRS = 120, 3
 GENRES = ["forwarded email chain (3-5 messages)", "internal weekly digest e-mail", "minutes of a coordination meeting "
@@ -103,11 +115,19 @@ DOMAINS = {
                         "satellite imagery subscriptions", "water pumps for a municipality", "vehicles and spare parts "
                         "for a fleet", "industrial machinery and turbine parts", "agricultural tractors and equipment",
                         "household appliances for staff housing"],
+    "asset_custody": ["municipal vehicle fleet transfers between depots", "office building leases and relocations",
+                      "warehouse and depot handovers", "diesel / solar generators moved between sites",
+                      "construction machinery between project sites", "university buildings and labs reassignment",
+                      "port cranes, tugboats and containers", "hospital ambulances and mobile clinics",
+                      "city bus fleet between depots", "agricultural machinery of rural cooperatives",
+                      "newsroom vans and broadcast trucks", "guest-houses and staff housing blocks"],
 }
 MIN_NONNULL = {
     "person_affiliation": {"employed_by_org": 3, "employed_by_state": 2, "loc_was": 3, "loc_now": 4, "loc_future": 2,
                            "role": 4, "id_number": 4},
     "supply_relation": {"supplier_org": 4, "buyer_org": 3, "loc_was": 2, "loc_now": 3, "loc_future": 2, "ref_id": 3},
+    "asset_custody": {"owner_org": 2, "owner_state": 2, "operator_org": 3, "loc_was": 2, "loc_now": 4, "loc_future": 2,
+                      "asset_id": 4},
 }
 MIN_DISTINCT_SUPPLIERS = 2
 DOC_MIN, DOC_MAX = 4500, 14000
@@ -115,17 +135,20 @@ EMAIL_RE = re.compile(r"(From|Subject|Message-ID|Date|To)\s*:", re.I)
 LEAK_WORDS = ["فرضی", "خیالی", "fictional", "synthetic"]
 
 
-def plan(n: int = 100, seed: int = 20261119, eval_frac: float = 0.3, n_person: int | None = None) -> list[dict]:
-    """Deterministic plan: schema mix, 70/30 split stratified by schema, varied tag sets / genres / domains / places."""
+def plan(n: int = 100, seed: int = 20261119, eval_frac: float = 0.3, mix: dict | None = None) -> list[dict]:
+    """Deterministic plan: schema mix (ids grouped by schema in MIX order), 70/30 split stratified by schema, varied
+    tag sets / genres / domains / places."""
     rng = random.Random(seed)
-    n_person = n_person if n_person is not None else round(n * 0.6)
-    sids = ["person_affiliation"] * n_person + ["supply_relation"] * (n - n_person)
+    mix = mix or MIX
+    counts = {k: round(n * v) for k, v in mix.items()}
+    counts[list(mix)[0]] += n - sum(counts.values())
+    sids = [sid for sid, c in counts.items() for _ in range(c)]
     optional = list(TAGS)
     specs, used_sig = [], set()
     tag_use = {t: 0 for t in TAGS}
     for i, sid in enumerate(sids):
         for _ in range(200):
-            pool = [t for t in optional if t not in ALWAYS[sid]]
+            pool = [t for t in optional if t not in ALWAYS[sid] and SCHEMA_ONLY_TAGS.get(t, sid) == sid]
             pool.sort(key=lambda t: (tag_use[t], rng.random()))  # keeps tag coverage balanced
             tags = ALWAYS[sid] + rng.sample(pool[:8], rng.choice([3, 4, 5]))
             genre, dom = rng.choice(GENRES), rng.choice(DOMAINS[sid])
@@ -151,9 +174,11 @@ def plan(n: int = 100, seed: int = 20261119, eval_frac: float = 0.3, n_person: i
 def ensure_tags(specs: list[dict], seed: int = 20261119) -> list[dict]:
     """Add MIN_TAG_DOCS tags to randomly chosen specs (deterministic) until each tag is on at least the minimum."""
     rng = random.Random(seed)
-    for tag, k in MIN_TAG_DOCS.items():
-        lack = [s for s in specs if tag not in s["tags"]]
-        need = k - (len(specs) - len(lack))
+    for key, k in MIN_TAG_DOCS.items():
+        tag, sid = key if isinstance(key, tuple) else (key, None)
+        grp = [s for s in specs if sid in (None, s["schema_id"])]
+        lack = [s for s in grp if tag not in s["tags"]]
+        need = k - (len(grp) - len(lack))
         for s in rng.sample(lack, max(0, min(need, len(lack)))):
             s["tags"] = sorted(s["tags"] + [tag])
     return specs
@@ -167,7 +192,7 @@ def load_pools(path: Path = POOLS_PATH) -> dict | None:
 def enrich(spec: dict, pools: dict, seed: int = 20261119) -> dict:
     """Per-spec diverse seed sample (deterministic per id), stored in the plan row so generation never needs the pools."""
     rng = random.Random(f"{seed}-{spec['id']}")
-    supply = spec["schema_id"] == "supply_relation"
+    supply = spec["schema_id"] != "person_affiliation"
     home = [p for p in pools["places"] if p["kind"] != "foreign_city"]
     abroad = [p for p in pools["places"] if p["kind"] == "foreign_city"]
     np_ = pools["name_pools"]
@@ -198,9 +223,18 @@ def _seed_block(spec: dict) -> str:
     return f"""People are fictional: build their names by freely combining these first names and surnames from different Iranian
 communities (mix them, add others of the same style; never a known public figure's full name): {hints}.
 REAL ORGANIZATIONS: {', '.join(spec['real_org_pool'])}. Use real organizations (these, written exactly, or their usual
-abbreviations) for about HALF of the employer / state-body / supplier / buyer values and as distractors; the other half are invented
+abbreviations) for about HALF of the employer / state-body / supplier / buyer / owner / operator values and as distractors; the other half are invented
 but realistic Iranian organizations. Facts about real organizations stay routine (staff moves, deliveries, office locations).
 Iranian-made products that may appear as supplied / used items: {', '.join(spec['products'])}."""
+
+
+def _far_employer_line(spec: dict) -> str:
+    if spec["schema_id"] != "person_affiliation" or "far_heading_org" not in spec["tags"]:
+        return ""
+    return ("FAR EMPLOYER: for at least 2 people the employer (employed_by_org or employed_by_state) is named ONLY in a section\n"
+            "heading / report title / letterhead (e.g. 'Report from <org>:' or 'Staff of <state body> – quarterly list'), then\n"
+            "20+ lines (1500+ characters) later the person's facts are given by name ('<name> said ... moved to ...') without\n"
+            "repeating the employer near them.\n")
 
 
 def build_prompt(spec: dict) -> str:
@@ -222,11 +256,11 @@ contain the person's display name, their DEPARTMENT and their ORGANIZATION (e.g.
 Report them in "email_meta" copied verbatim. Later messages repeat such headers. {_seed_block(spec)}
 Content must be routine and non-harmful (no violence, no
 wrongdoing, no defamation, no operational security detail). Never use words like 'fictional'/'فرضی' inside the text.
-Long-distance information: for at least 2 records the {'job title (role)' if spec['schema_id'] == 'person_affiliation' else 'supplier / buyer organization'}
+Long-distance information: for at least 2 records the {FAR_TEXT[spec['schema_id']]}
 is written exactly ONCE, in a roster / heading / letterhead next to the name, 1500+ characters away from every later sentence that
 gives that entity's other facts (locations, employer). Those later mentions use the name only: never repeat that value in a signature
 block, e-mail header, quoted reply or parenthesis anywhere near them.
-{refs}
+{_far_employer_line(spec)}{refs}
 
 Schema (one record per distinct main entity of type "{sch.main_type}"; target {spec['n_records']} records):
 {sch.main_definition}
@@ -289,7 +323,7 @@ def check_doc(spec: dict, o: dict, doc_min: int = DOC_MIN) -> list[str]:
                 continue
             if not isinstance(v, str) or not v.strip() or (v not in t and norm(v) not in nt):
                 iss.append(f"r{i}.{k}_not_in_text")
-            elif k in ("employed_by_org", "supplier_org", "buyer_org") and any(
+            elif k in ("employed_by_org", "supplier_org", "buyer_org", "owner_org", "operator_org") and any(
                     ro.lower() in v.lower() for ro in SEEDS["real_orgs"]):
                 iss.append(f"r{i}.{k}_real_org")
     if iss and any(i.endswith("_keys") for i in iss):
@@ -304,7 +338,7 @@ def check_doc(spec: dict, o: dict, doc_min: int = DOC_MIN) -> list[str]:
     for k, m in MIN_NONNULL[spec["schema_id"]].items():
         if sum(1 for r in recs if r.get(k)) < m:
             iss.append(f"few_{k}")
-    org_slot = "supplier_org" if spec["schema_id"] == "supply_relation" else "employed_by_org"
+    org_slot = ORG_SLOT[spec["schema_id"]]
     if len({norm(r[org_slot]) for r in recs if r.get(org_slot)}) < MIN_DISTINCT_SUPPLIERS:
         iss.append(f"few_distinct_{org_slot}")
     if not 4 <= len(recs) <= 14:
@@ -322,11 +356,17 @@ def check_doc(spec: dict, o: dict, doc_min: int = DOC_MIN) -> list[str]:
     gaps = [_far_gap(t, r, k, facts) for r in recs for k in facts if r.get(k)]
     if not any(g is not None and g >= 1200 for g in gaps):
         iss.append("no_long_distance_fact")
-    far_slots = ["role"] if spec["schema_id"] == "person_affiliation" else ["supplier_org", "buyer_org"]
+    far_slots = FAR_SLOTS[spec["schema_id"]]
     far = [r for r in recs if any(r.get(k) and (g := _far_gap(t, r, k, facts)) is not None and g >= 1500
                                   for k in far_slots)]
     if len(far) < 2:
         iss.append(f"few_far_{'_'.join(far_slots)}")
+    if _far_employer_line(spec):
+        emp = ["employed_by_org", "employed_by_state"]
+        far_e = [r for r in recs if any(r.get(k) and (g := _far_gap(t, r, k, facts)) is not None and g >= 1500
+                                        for k in emp)]
+        if len(far_e) < 2:
+            iss.append("few_far_employer")
     if "near_id_pair" in spec.get("tags", []) and near_id_pairs(t, recs, sch.id_slot) < MIN_NEAR_ID_PAIRS:
         iss.append("few_near_id_pairs")
     return sorted(set(iss))

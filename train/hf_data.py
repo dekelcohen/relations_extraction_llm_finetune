@@ -13,6 +13,8 @@ Several groups may share one repo via per-group "path_in_repo" (sub-folder); man
 uploaded as that repo's README.md (dataset card, HF `configs:` for load_dataset(repo, config)).
 
 CLI: python train/hf_data.py status | pull [group...] | push [group...] [--dry_run]
+     python train/hf_data.py prune [group...] [--dry_run]   # delete local copies identical to pinned HF files
+     python train/hf_data.py restore [group...]             # copy pinned HF files back into data/<group>/
 """
 from __future__ import annotations
 
@@ -168,14 +170,62 @@ def status() -> None:
         print(f"{g}: {cfg['repo']} rev={cfg.get('revision')} files={len(cfg['files'])} local={have} source={source()}")
 
 
+def _sha(p) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def prune(groups: list[str], dry_run: bool = False) -> None:
+    """Delete local data/<group>/ copies that are byte-identical to the pinned HF file (HF = single source of truth).
+    Files that differ, are unpinned or cannot be downloaded are kept and reported."""
+    os.environ["RE_DATA_SOURCE"] = "hf"
+    m = _manifest()
+    for g in _groups(groups):
+        if not m[g].get("revision"):
+            print(f"{g}: no pinned revision -> skipped")
+            continue
+        for f in m[g]["files"]:
+            loc = ROOT / "data" / g / f
+            if not loc.is_file():
+                continue
+            try:
+                same = _sha(resolve_path(f"data/{g}/{f}")) == _sha(loc)
+            except DataSourceError as e:
+                print(f"  KEEP {loc.relative_to(ROOT)} (HF unavailable: {e})")
+                continue
+            if not same:
+                print(f"  KEEP {loc.relative_to(ROOT)} (differs from HF {m[g]['revision'][:8]}; push first)")
+                continue
+            print(f"  {'would delete' if dry_run else 'deleted'} {loc.relative_to(ROOT)} (== HF)")
+            if not dry_run:
+                loc.unlink()
+
+
+def restore(groups: list[str]) -> None:
+    """Copy the pinned HF files back into data/<group>/ (e.g. to resume a generation run on another machine)."""
+    import shutil
+    os.environ["RE_DATA_SOURCE"] = "hf"
+    for g in _groups(groups):
+        for f in _manifest()[g]["files"]:
+            dst = ROOT / "data" / g / f
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(resolve_path(f"data/{g}/{f}"), dst)
+            print("restored", dst.relative_to(ROOT))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["status", "pull", "push"])
+    ap.add_argument("cmd", choices=["status", "pull", "push", "prune", "restore"])
     ap.add_argument("groups", nargs="*")
     ap.add_argument("--dry_run", action="store_true")
     a = ap.parse_args()
     {"status": lambda: status(), "pull": lambda: pull(a.groups),
-     "push": lambda: push(a.groups, a.dry_run)}[a.cmd]()
+     "push": lambda: push(a.groups, a.dry_run), "prune": lambda: prune(a.groups, a.dry_run),
+     "restore": lambda: restore(a.groups)}[a.cmd]()
 
 
 if __name__ == "__main__":

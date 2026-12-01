@@ -70,13 +70,16 @@
   "hard_inss3": {
    "repo": "Shani123/re-inss-hard",
    "path_in_repo": "hard_inss3",
-   "revision": "2c6d822d5548ba6ccafbbd78c1c6f5602c69ab84",
+   "revision": "d41fa5d39ad6e376637c7c1ce043c6c31b52a270",
    "files": [
     "train.jsonl",
     "eval.jsonl",
     "meta.jsonl",
     "seeds.json",
-    "seed_pools.json"
+    "seed_pools.json",
+    "plan.jsonl",
+    "attempts.jsonl",
+    "ledger.jsonl"
    ]
   },
   "raw/inss": {
