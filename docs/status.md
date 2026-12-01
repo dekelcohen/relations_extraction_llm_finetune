@@ -36,6 +36,8 @@ checkpoints, large datasets) go to **private HF Hub repos** with `scripts/hf_syn
 which records them in `hf_artifacts.json`.
 
 ### Milestones
+
+**Hard INSS 3 training variant (2026-12-02):** [`hard_inss3_distance_mix`](../data/hard_inss3_distance_mix/README.md) contains 45 verified training rows and 31 marked distance-only rejects. The original 22 verified eval rows are unchanged. The added labels are not blind-judged; compare against the verified-only baseline before adopting the mix for training.
 | # | Milestone | State |
 |---|---|---|
 | M1 | Stage-2 synthetic generation: 600 he/fa samples (H13–H19 tables, long docs), chunked long-doc inference + dedup merge | ✅ done (this commit) |

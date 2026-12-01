@@ -244,3 +244,5 @@ data/hard_inss/**/*.jsonl
 !data/hard_inss3/
 data/hard_inss3/*
 !data/hard_inss3/*.md
+!data/hard_inss3_distance_mix/
+data/hard_inss3_distance_mix/train.jsonl

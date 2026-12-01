@@ -8,6 +8,7 @@ from pathlib import Path
 from re_synth import inss_multi as M
 from re_synth.schemas import INSS_V3_SCHEMAS, SCHEMAS, schema_of
 from re_synth.score import slot_types_for
+from scripts.build_hard_inss_distance_mix import build, read
 
 ROOT = Path(__file__).resolve().parent.parent
 spec_ = importlib.util.spec_from_file_location("b3", ROOT / "scripts" / "build_hard_inss3.py")
@@ -55,6 +56,38 @@ def test_novelty_flags_copy_only():
     a, b = _good(M.plan(10)[0])["text"], _good(M.plan(10)[1])["text"]
     corpus = {"x": M.shingles(a)}
     assert M.novelty_issues(a, corpus) and not M.novelty_issues(b, corpus)
+
+
+def test_distance_mix_marks_selected_rows_without_changing_eval(tmp_path):
+    a, b, c, d = M.plan(10)[:4]
+    a["split"], b["split"], c["split"] = "train", "train", "eval"
+    a_doc, b_doc, c_doc, d_doc = map(_good, (a, b, c, d))
+    train = {"id": a["id"], "text": a_doc["text"], "meta": {"tier": "unknown"}}
+    evaluation = {"id": c["id"], "text": c_doc["text"]}
+
+    def failed(s, n, doc, *issues):
+        return {"id": s["id"], "attempt": n, "output": doc, "status": "prog_fail", "issues": issues}
+
+    attempts = [
+        failed(b, 0, c_doc, "few_far_employer"),  # Eval text under a train ID.
+        failed(b, 1, b_doc, "few_far_employer", "length:4210"),
+        failed(b, 2, b_doc, "few_far_employer"),
+        failed(b, 3, d_doc, "few_far_employer"),
+        failed(a, 0, a_doc, "few_far_employer"),  # Already in verified train.
+        failed(c, 0, b_doc, "few_far_employer"),
+    ]
+    for name, rows in {"plan": [a, b, c], "attempts": attempts, "train": [train], "eval": [evaluation]}.items():
+        (tmp_path / f"{name}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    out = tmp_path / "mix"
+    assert build(tmp_path, out) == (1, 1)
+    verified, reject = read(out / "train.jsonl")
+    assert verified["meta"]["verification_status"] == "verified"
+    assert reject["id"] == f"{b['id']}-a2"
+    expected = {"verification_status": "distance_only_reject", "source_id": b["id"],
+                "source_attempt": 2, "rejection_reasons": ["few_far_employer"]}
+    assert {k: reject["meta"][k] for k in expected} == expected
+    assert reject["prompt"] and read(tmp_path / "eval.jsonl") == [evaluation]
+    assert not (out / "eval.jsonl").exists()
 
 
 def test_corpus_covers_pool_and_all_hard_inss_files(tmp_path):

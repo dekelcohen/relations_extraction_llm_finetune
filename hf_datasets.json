@@ -82,6 +82,14 @@
     "ledger.jsonl"
    ]
   },
+  "hard_inss3_distance_mix": {
+   "repo": "Shani123/re-inss-hard",
+   "path_in_repo": "hard_inss3_distance_mix",
+   "revision": "6c6a7b4dcf72f2f7f577d6fdf8297efd9484dba5",
+   "files": [
+    "train.jsonl"
+   ]
+  },
   "raw/inss": {
    "repo": "Shani123/re-inss-hard",
    "path_in_repo": "raw",

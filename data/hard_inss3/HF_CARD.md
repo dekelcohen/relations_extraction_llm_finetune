@@ -13,6 +13,9 @@ configs:
   data_files:
   - {split: train, path: hard_inss3/train.jsonl}
   - {split: eval, path: hard_inss3/eval.jsonl}
+- config_name: hard_inss3_distance_mix
+  data_files:
+  - {split: train, path: hard_inss3_distance_mix/train.jsonl}
 - config_name: raw_v2
   data_files:
   - {split: train, path: raw/articles_hf.jsonl}
@@ -47,6 +50,10 @@ In code, paths resolve through `train.hf_data.resolve_path("data/hard_inss3/trai
 - Raw articles are copyrighted INSS content, kept for internal research only. Do not make this repo public.
 - People and facts in the samples are fictional. Real names appear only as cited distractors or in name pools.
 - `hard_inss3` grows to 100 docs (≈67 train / 33 eval). Its row count is in `meta.jsonl`; pinned revisions are in `hf_datasets.json`. Generation state (`plan.jsonl`, `attempts.jsonl` with every rejected candidate and its reasons, `ledger.jsonl`) is also in `hard_inss3/` for provenance.
+
+## hard_inss3_distance_mix (opt-in)
+
+Training-only variant: **76 rows** (45 verified and 31 distance-only rejects, at most one rejected attempt per planned training ID). The rejected rows passed the other logged programmatic checks but did not reach the blind judge; their labels are unverified. Use `meta.verification_status` (`verified` or `distance_only_reject`) to distinguish rows. `meta.source_id`, `meta.source_attempt`, and `meta.rejection_reasons` record provenance. For evaluation, use the unchanged 22 rows from `hard_inss3`, split `eval`.
 
 ## hard_inss3 schemas
 
