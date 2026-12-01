@@ -39,7 +39,7 @@ which records them in `hf_artifacts.json`.
 
 **Hard INSS 3 variant (2026-12-02):** [`hard_inss3_distance_mix`](../data/hard_inss3_distance_mix/README.md) has 61 train rows (45 verified + 16 marked distance-only rejects) and 37 test rows (the original 22 verified + 15 marked held-out rejects). The rejected labels are not blind-judged; score those 15 separately.
 
-**Qwen3-4B stage 2:** Train one adapter on `distance_mix.train.jsonl` (61 rows: 45 verified + 16 marked rejects), initialized from the stage-1 adapter. `python scripts/prepare_hard_inss3_sft.py --out <dir>` prepares the input and the separate 15-row diagnostic, preserving extraction prompts and labels without fabricating reasoning traces. Report results on the 22 verified test documents and 15 marked rejects separately.
+**Qwen3-4B stage 2:** Train one adapter on `stage2_plus_inss3.train.jsonl` (1,055 rows: all 994 legacy stage-2 rows, including 65 old INSS rows, + 45 new verified + 16 new marked rejects), initialized from the stage-1 adapter. `python scripts/prepare_hard_inss3_sft.py --out <dir>` prepares the input and the separate 15-row diagnostic, preserving the old reasoning traces and leaving reasoning empty for the new rows. Report results on the 22 verified test documents and 15 marked rejects separately.
 | # | Milestone | State |
 |---|---|---|
 | M1 | Stage-2 synthetic generation: 600 he/fa samples (H13–H19 tables, long docs), chunked long-doc inference + dedup merge | ✅ done (this commit) |
