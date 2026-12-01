@@ -3,6 +3,7 @@ push to HF after every productive batch, and finish with commit + push of the pi
 
   python scripts/run_hard_inss3_unattended.py                 # full run (live LLM calls, HF push, git push)
   python scripts/run_hard_inss3_unattended.py --no-git --no-prune --max-hours 2
+  python scripts/run_hard_inss3_unattended.py --group hard_inss4   # next batch (plan it first; add the group to hf_datasets.json)
 
 Robustness:
 - each batch is a separate `build_hard_inss3.py run` subprocess with a hard timeout (a hung SSO re-login / socket is
@@ -28,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_hard_inss3 as B3  # noqa: E402
 
-OUT = ROOT / "data" / "hard_inss3"
+OUT = ROOT / "data" / "hard_inss3"  # overridden by --group
 LOG = OUT / "unattended.log"
 ERR = ("provider_error", "judge_error")
 
@@ -82,6 +83,7 @@ def state(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--group", default="hard_inss3", help="data/<group> batch folder = hf_datasets.json group")
     ap.add_argument("--primary", default=B3.DEFAULT_MODEL)
     ap.add_argument("--fallback", default="copilot-gpt-6.2-sol")
     ap.add_argument("--py", default=sys.executable, help="python for generation")
@@ -99,20 +101,22 @@ def main():
     ap.add_argument("--no-git", action="store_true")
     ap.add_argument("--no-prune", action="store_true")
     a = ap.parse_args()
+    global OUT, LOG
+    OUT, LOG = ROOT / "data" / a.group, ROOT / "data" / a.group / "unattended.log"
     OUT.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED: no sleep while running
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     extra = [str(ROOT), r"D:\NLP\llm_providers", r"D:\NLP\eng_utils", r"D:\NLP\nlp-utils", os.environ.get("PYTHONPATH", "")]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": os.pathsep.join(x for x in extra if x)}
     env.setdefault("RE_ENV_FILE", str(ROOT / ".env"))
-    b3 = [a.py, "-u", str(ROOT / "scripts" / "build_hard_inss3.py")]
+    b3 = [a.py, "-u", str(ROOT / "scripts" / "build_hard_inss3.py"), "--out", str(OUT)]
     t0, bad, fb_left, pushed_n = time.time(), 0, 0, -1
     log("=== start", vars(a))
 
     def push():
         if sh(b3 + ["export"], 600, env) != 0:
             return 1
-        return sh([a.hf_py, str(ROOT / "train" / "hf_data.py"), "push", "hard_inss3"], 1800, env)
+        return sh([a.hf_py, str(ROOT / "train" / "hf_data.py"), "push", a.group], 1800, env)
 
     while time.time() - t0 < a.max_hours * 3600:
         acc, pend, perr0 = state(a)
@@ -151,13 +155,13 @@ def main():
         log("FINAL PUSH FAILED - local data kept, nothing pruned")
         return 1
     if not a.no_git:
-        files = ["hf_datasets.json", "data/hard_inss3/README.md", "data/hard_inss3/HF_CARD.md"]
+        files = ["hf_datasets.json", f"data/{a.group}/README.md", "data/hard_inss3/HF_CARD.md"]
         sh(["git", "add", *files], 120)
-        sh(["git", "commit", "-m", f"hard_inss3: {len(acc)} docs on HF (pin + QA report)\n\n"
+        sh(["git", "commit", "-m", f"{a.group}: {len(acc)} docs on HF (pin + QA report)\n\n"
             "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"], 120)
         retry(lambda: sh(["git", "pull", "--rebase", "--autostash"], 600) or sh(["git", "push"], 600), "git push")
     if not a.no_prune:  # HF = single source: drop local copies identical to the pinned HF files
-        sh([a.hf_py, str(ROOT / "train" / "hf_data.py"), "prune", "hard_inss3", "hard_inss", "raw/inss"], 1800, env)
+        sh([a.hf_py, str(ROOT / "train" / "hf_data.py"), "prune", *{a.group, "hard_inss3", "hard_inss", "raw/inss"}], 1800, env)
     log("=== done")
     return 0
 

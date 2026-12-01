@@ -2,6 +2,7 @@
 
 **HF dataset:** [`Shani123/re-inss-hard`](https://huggingface.co/datasets/Shani123/re-inss-hard) (private). Config `hard_inss3` = this folder (`hard_inss3/`). Same repo also has `hard_inss2` (= `data/hard_inss`), `raw_v2` / `raw_v3` (INSS articles, = `data/raw/inss`).
 Dataset card source: `HF_CARD.md` (uploaded as the repo README).
+**Next batch / all generation rules:** [`docs/datasets/inss_hard_generation.md`](../../docs/datasets/inss_hard_generation.md).
 
 - Build: `python scripts/build_hard_inss3.py plan | run --limit N --workers 3 --confirm-live | status | preview | export`.
   Set `RE_ENV_FILE=.env`; it holds `AWS_PROFILE`, `AWS_REGION` and `AWS_BEDROCK_GUARDRAIL_ID`.

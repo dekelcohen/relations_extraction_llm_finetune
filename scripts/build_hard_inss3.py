@@ -6,6 +6,9 @@
   python scripts/build_hard_inss3.py rejudge --confirm-live     # re-judge accepted docs judged by another model (stored output)
   python scripts/build_hard_inss3.py status | export
 
+Next batch (same rules): --out data/hard_inss4 (ids "inss4-NNN" derived from the folder; --prefix / --pools override).
+Agent playbook with every generation rule: docs/datasets/inss_hard_generation.md
+
 `run` without --confirm-live only prints the prompt and the number of calls (dry run). All state lives in
 attempts.jsonl (one row per generation attempt, append-only); re-running skips accepted / exhausted specs, and the
 call ledger (gen / judge calls, --max-judge-calls) is derived from it.
@@ -59,11 +62,12 @@ def corpus_of_existing(root: Path = Path("data")) -> dict[str, set]:
     """Shingles of EVERY existing INSS text: all data/hard_inss/*.jsonl (train/dev/pool/cand/verified/cot...) and
     raw articles/chunks when present. Rows are deduplicated by text."""
     c, seen = {}, set()
-    files = sorted((root / "hard_inss").glob("*.jsonl")) + sorted((root / "raw" / "inss").glob("*.jsonl"))
+    dirs = [d for d in sorted(root.glob("hard_inss*")) if d.is_dir() and "pilot" not in d.name]  # every INSS batch
+    files = [f for d in dirs for f in sorted(d.glob("*.jsonl"))] + sorted((root / "raw" / "inss").glob("*.jsonl"))
     try:  # files pruned locally (HF = single source) are read from the HF cache
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "train"))
         import hf_data
-        for g in ("hard_inss", "raw/inss"):
+        for g in [g for g in hf_data._manifest() if g.startswith("hard_inss")] + ["raw/inss"]:
             for f in hf_data._manifest()[g]["files"]:
                 if f.endswith(".jsonl") and not (root / g / f).exists():
                     files.append(Path(hf_data.resolve_path(f"data/{g}/{f}")))
@@ -96,6 +100,18 @@ def reserve(out: Path, kind: str, sid: str, state: dict, cap: int | None) -> boo
         return True
 
 
+def batch_prefix(a) -> str:
+    """Spec-id prefix: --prefix, else from the folder name (data/hard_inss4 -> "inss4"), else "inss3"."""
+    m = re.search(r"hard_(inss\d+)", Path(a.out).name)
+    return getattr(a, "prefix", None) or (m.group(1) if m else "inss3")
+
+
+def pools_path(a) -> Path:
+    """Seed pools: --pools, else <out>/seed_pools.json, else data/hard_inss3/seed_pools.json."""
+    own = Path(a.out) / "seed_pools.json"
+    return Path(getattr(a, "pools", None) or (own if own.exists() else M.POOLS_PATH))
+
+
 def cmd_plan(a):
     """Deterministic plan; specs are enriched with data/hard_inss3/seed_pools.json samples. Rows of specs that already have
     attempts are kept as they are (their prompts / outputs must stay consistent)."""
@@ -103,9 +119,9 @@ def cmd_plan(a):
     out.mkdir(parents=True, exist_ok=True)
     old = {s["id"]: s for s in read(out / "plan.jsonl")}
     tried = {r["id"] for r in read(out / "attempts.jsonl")}
-    pools = None if a.mock else M.load_pools()
+    pools = None if a.mock else M.load_pools(pools_path(a))
     specs = [old[s["id"]] if s["id"] in tried and s["id"] in old else (M.enrich(s, pools, a.seed) if pools else s)
-             for s in M.plan(a.n, a.seed)]
+             for s in M.plan(a.n, a.seed, prefix=batch_prefix(a))]
     M.ensure_tags([s for s in specs if s["id"] not in tried], a.seed)
     (out / "plan.jsonl").write_text("".join(json.dumps(s, ensure_ascii=False) + "\n" for s in specs), encoding="utf-8")
     seeds = {**M.SEEDS, "pools": {"file": "seed_pools.json", "sources": pools["sources"]} if pools else None}
@@ -318,12 +334,27 @@ def cmd_export(a):
                      "accessed": M.ACCESSED})
     (out / "meta.jsonl").write_text("".join(json.dumps(m, ensure_ascii=False) + "\n" for m in meta), encoding="utf-8")
     qa = quality_report(out)
-    for md in ("README.md", "HF_CARD.md"):
-        put_section(out / md, qa)
+    for md in (out / "README.md", card_path(out)):
+        put_section(md, qa, *qa_markers(out.name))
     print(qa)
 
 
-QA_BEGIN, QA_END = "<!-- QA:BEGIN (auto: build_hard_inss3.py export) -->", "<!-- QA:END -->"
+QA_BEGIN, QA_END = "<!-- QA:BEGIN (auto: build_hard_inss3.py export) -->", "<!-- QA:END -->"  # hard_inss3 (legacy)
+
+
+def qa_markers(name: str) -> tuple[str, str]:
+    """Per-batch markers, so several batches' QA sections can live in the one shared HF card."""
+    return (QA_BEGIN, QA_END) if name == "hard_inss3" else (f"<!-- QA:BEGIN {name} -->", f"<!-- QA:END {name} -->")
+
+
+def card_path(out: Path) -> Path:
+    """The HF dataset card of the batch's repo (hf_datasets.json "cards"), else <out>/HF_CARD.md."""
+    try:
+        man = json.loads(Path("hf_datasets.json").read_text(encoding="utf-8"))
+        repo = man["groups"][out.name]["repo"]
+        return Path(man["cards"][repo])
+    except (OSError, KeyError, ValueError):
+        return out / "HF_CARD.md"
 CHECKS = [
     "Gold values must occur character-for-character in the text (no normalisation, no attached prepositions).",
     "Each slot needs its minimum count of non-null values; distinct orgs per doc; ≥1 null slot next to a tempting value; ≥4 verbatim decoys "
@@ -362,7 +393,8 @@ def quality_report(out: Path) -> str:
     by_schema = Counter(specs[i]["schema_id"] for i in acc if i in specs)
     split = Counter(specs[i]["split"] for i in acc if i in specs)
     pct = lambda a, b: f"{100 * a / b:.0f}%" if b else "-"  # noqa: E731
-    L = [QA_BEGIN, "## Quality / reliability (hard_inss3)", "",
+    beg, end = qa_markers(out.name)
+    L = [beg, f"## Quality / reliability ({out.name})", "",
          f"Accepted **{len(acc)}** / {len(specs)} planned docs ({dict(split)}; {dict(by_schema)}). "
          f"These came from {len(gens)} generation attempts, so **{pct(len(gens) - len(acc), len(gens))} of candidates were "
          f"rejected** ({prov} provider errors were retried and are not counted).", "",
@@ -384,14 +416,14 @@ def quality_report(out: Path) -> str:
           "those docs).", ""]
     if kinds:
         L += ["Top programmatic reject reasons: " + ", ".join(f"`{k}` {n}" for k, n in kinds.most_common(10)) + ".", ""]
-    L += ["Every accepted doc passed all of these checks:", ""] + [f"- {c}" for c in CHECKS] + ["", QA_END]
+    L += ["Every accepted doc passed all of these checks:", ""] + [f"- {c}" for c in CHECKS] + ["", end]
     return "\n".join(L)
 
 
-def put_section(p: Path, sec: str):
+def put_section(p: Path, sec: str, beg: str = QA_BEGIN, end: str = QA_END):
     t = p.read_text(encoding="utf-8") if p.exists() else ""
-    if QA_BEGIN in t and QA_END in t:
-        t = t[:t.index(QA_BEGIN)] + sec + t[t.index(QA_END) + len(QA_END):]
+    if beg in t and end in t:
+        t = t[:t.index(beg)] + sec + t[t.index(end) + len(end):]
     else:
         t = t.rstrip() + "\n\n" + sec + "\n"
     p.write_text(t, encoding="utf-8")
@@ -434,6 +466,8 @@ def main():
     ap.add_argument("cmd", choices=["plan", "run", "rejudge", "status", "export", "pilot", "preview"])
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--n", type=int, default=100)
+    ap.add_argument("--prefix", help="spec id prefix (default from --out: hard_inss4 -> inss4)")
+    ap.add_argument("--pools", help="seed_pools.json (default <out>/seed_pools.json, else data/hard_inss3/)")
     ap.add_argument("--seed", type=int, default=20261119)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--ids", nargs="*")

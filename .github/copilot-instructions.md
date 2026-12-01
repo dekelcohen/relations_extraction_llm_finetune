@@ -16,6 +16,10 @@ When unsure which bucket a task falls into, default to the planning/troubleshoot
 
 **Claude Sonnet, Claude Opus, and OpenAI GPT 6.1 (and other versions) models — Astra, Sol, Terra, Luna — must be called only through the Copilot provider, `copilot-<model id>`** (e.g. `copilot-claude-sonnet-5.5`, `copilot-claude-opus-5.5`, `copilot-gpt-6.1-terra`; routed by `re_synth/llm.py` to the Copilot CLI). Do not call them via OpenRouter or other providers. Use OpenRouter only for models the Copilot provider does not serve (e.g. Llama).
 
+## Hard INSS synthetic batches
+
+To generate a new INSS-hard batch (`hard_inss4`, ...) follow `docs/datasets/inss_hard_generation.md`. It holds every agreed rule: models, content policy, schemas, difficulty checks, HF single-source and the step-by-step flow. Do not change those rules without the user's approval.
+
 ## Milestones: commit + push to GitHub and HF
 
 At the end of **every stable task / milestone** (e.g. after synthetic generation, before and after a training run, after an eval/report update):

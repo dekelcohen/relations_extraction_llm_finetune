@@ -136,7 +136,8 @@ EMAIL_RE = re.compile(r"(From|Subject|Message-ID|Date|To)\s*:", re.I)
 LEAK_WORDS = ["فرضی", "خیالی", "fictional", "synthetic"]
 
 
-def plan(n: int = 100, seed: int = 20261119, eval_frac: float = 0.3, mix: dict | None = None) -> list[dict]:
+def plan(n: int = 100, seed: int = 20261119, eval_frac: float = 0.3, mix: dict | None = None,
+         prefix: str = "inss3") -> list[dict]:
     """Deterministic plan: schema mix (ids grouped by schema in MIX order), 70/30 split stratified by schema, varied
     tag sets / genres / domains / places."""
     rng = random.Random(seed)
@@ -159,7 +160,7 @@ def plan(n: int = 100, seed: int = 20261119, eval_frac: float = 0.3, mix: dict |
         used_sig.add(sig)
         for t in tags:
             tag_use[t] += 1
-        specs.append({"id": f"inss3-{i:03d}", "schema_id": sid, "genre": genre, "domain": dom, "tags": sorted(tags),
+        specs.append({"id": f"{prefix}-{i:03d}", "schema_id": sid, "genre": genre, "domain": dom, "tags": sorted(tags),
                       "places": rng.sample(SEEDS["places"], 5), "n_records": rng.randint(6, 9),
                       "target_chars": rng.choice([5500, 6500, 7500, 8500]), "dup_key": hashlib.md5(
                           repr(sig).encode()).hexdigest()[:8]})
