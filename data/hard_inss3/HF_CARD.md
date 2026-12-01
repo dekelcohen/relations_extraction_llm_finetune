@@ -16,6 +16,7 @@ configs:
 - config_name: hard_inss3_distance_mix
   data_files:
   - {split: train, path: hard_inss3_distance_mix/train.jsonl}
+  - {split: test, path: hard_inss3_distance_mix/test.jsonl}
 - config_name: raw_v2
   data_files:
   - {split: train, path: raw/articles_hf.jsonl}
@@ -53,7 +54,7 @@ In code, paths resolve through `train.hf_data.resolve_path("data/hard_inss3/trai
 
 ## hard_inss3_distance_mix (opt-in)
 
-Training-only variant: **76 rows** (45 verified and 31 distance-only rejects, at most one rejected attempt per planned training ID). The rejected rows passed the other logged programmatic checks but did not reach the blind judge; their labels are unverified. Use `meta.verification_status` (`verified` or `distance_only_reject`) to distinguish rows. `meta.source_id`, `meta.source_attempt`, and `meta.rejection_reasons` record provenance. For evaluation, use the unchanged 22 rows from `hard_inss3`, split `eval`.
+**Train: 61 rows** (45 verified + 16 distance-only rejects). **Test: 37 rows** (the same 22 verified documents as `hard_inss3` eval + 15 held-out distance-only rejects with no verified training sibling). Score the verified and rejected test subsets separately: the rejected rows did not reach the blind judge and their labels are unverified. Use `meta.verification_status` (`verified` or `distance_only_reject`) to distinguish rows. `meta.source_id`, `meta.source_attempt`, and `meta.rejection_reasons` record provenance.
 
 ## hard_inss3 schemas
 

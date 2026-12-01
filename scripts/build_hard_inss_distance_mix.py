@@ -1,7 +1,8 @@
-"""Build a training-only Hard INSS variant from a pinned, restored hard_inss3 snapshot."""
+"""Build a split Hard INSS distance-reject variant from a restored hard_inss3 snapshot."""
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ from re_synth.export import export_eval  # noqa: E402
 DISTANCE_ISSUES = {"no_long_distance_fact", "few_far_employer"} | {
     f"few_far_{'_'.join(slots)}" for slots in M.FAR_SLOTS.values()
 }
+HOLDOUT_COUNTS = {"person_affiliation": 8, "supply_relation": 4, "asset_custody": 3}
 
 
 def read(path: Path) -> list[dict]:
@@ -47,7 +49,23 @@ def attempt_id(row):
     return f"{row['id']}-a{row['attempt']}"
 
 
-def build(source: Path, out: Path) -> tuple[int, int]:
+def split_holdout(rejected, verified, counts):
+    verified_ids = {row["id"] for row in verified}
+    holdout = []
+    for schema, count in counts.items():
+        candidates = sorted(
+            (row for row in rejected if row["meta"]["schema_id"] == schema
+             and row["meta"]["source_id"] not in verified_ids),
+            key=lambda row: hashlib.sha256(row["meta"]["source_id"].encode()).hexdigest(),
+        )
+        if len(candidates) < count:
+            raise ValueError(f"{schema}: cannot reserve {count} rejects from {len(candidates)} eligible rows")
+        holdout.extend(candidates[:count])
+    ids = {row["id"] for row in holdout}
+    return [row for row in rejected if row["id"] not in ids], holdout
+
+
+def build(source: Path, out: Path, holdout_counts=None) -> tuple[int, int, int, int]:
     plan, attempts, train, eval_rows = (
         read(source / f"{name}.jsonl") for name in ("plan", "attempts", "train", "eval")
     )
@@ -60,17 +78,19 @@ def build(source: Path, out: Path) -> tuple[int, int]:
         rendered = Path(tmp) / "train.jsonl"
         export_eval(samples, rendered)
         rejected = read(rendered)
-    for row in train:
+    for row in train + eval_rows:
         row["meta"].update(verification_status="verified", source_id=row["id"],
                            source_attempt=None, rejection_reasons=[])
     for row, attempt in zip(rejected, selected, strict=True):
         row["meta"].update(verification_status="distance_only_reject", source_id=attempt["id"],
                            source_attempt=attempt["attempt"], rejection_reasons=attempt["issues"])
+    remaining, holdout = split_holdout(rejected, train, HOLDOUT_COUNTS if holdout_counts is None else holdout_counts)
     out.mkdir(parents=True, exist_ok=True)
-    with (out / "train.jsonl").open("w", encoding="utf-8", newline="\n") as f:
-        for row in train + rejected:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    return len(train), len(rejected)
+    for split, rows in (("train", train + remaining), ("test", eval_rows + holdout)):
+        with (out / f"{split}.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+            for row in rows:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return len(train), len(remaining), len(eval_rows), len(holdout)
 
 
 def main():
@@ -80,8 +100,9 @@ def main():
     args = parser.parse_args()
     if args.source.resolve() == args.out.resolve():
         parser.error("--out must not overwrite the verified source dataset")
-    verified, rejected = build(args.source, args.out)
-    print(f"Train: {verified} verified + {rejected} distance-only rejects = {verified + rejected}. Eval unchanged.")
+    train_verified, train_rejected, test_verified, test_rejected = build(args.source, args.out)
+    print(f"Train: {train_verified} verified + {train_rejected} distance-only rejects. "
+          f"Test: {test_verified} verified + {test_rejected} distance-only rejects.")
 
 
 if __name__ == "__main__":

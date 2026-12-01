@@ -63,7 +63,7 @@ def test_distance_mix_marks_selected_rows_without_changing_eval(tmp_path):
     a["split"], b["split"], c["split"] = "train", "train", "eval"
     a_doc, b_doc, c_doc, d_doc = map(_good, (a, b, c, d))
     train = {"id": a["id"], "text": a_doc["text"], "meta": {"tier": "unknown"}}
-    evaluation = {"id": c["id"], "text": c_doc["text"]}
+    evaluation = {"id": c["id"], "text": c_doc["text"], "meta": {"tier": "unknown"}}
 
     def failed(s, n, doc, *issues):
         return {"id": s["id"], "attempt": n, "output": doc, "status": "prog_fail", "issues": issues}
@@ -79,7 +79,7 @@ def test_distance_mix_marks_selected_rows_without_changing_eval(tmp_path):
     for name, rows in {"plan": [a, b, c], "attempts": attempts, "train": [train], "eval": [evaluation]}.items():
         (tmp_path / f"{name}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     out = tmp_path / "mix"
-    assert build(tmp_path, out) == (1, 1)
+    assert build(tmp_path, out, holdout_counts={}) == (1, 1, 1, 0)
     verified, reject = read(out / "train.jsonl")
     assert verified["meta"]["verification_status"] == "verified"
     assert reject["id"] == f"{b['id']}-a2"
@@ -87,7 +87,12 @@ def test_distance_mix_marks_selected_rows_without_changing_eval(tmp_path):
                 "source_attempt": 2, "rejection_reasons": ["few_far_employer"]}
     assert {k: reject["meta"][k] for k in expected} == expected
     assert reject["prompt"] and read(tmp_path / "eval.jsonl") == [evaluation]
-    assert not (out / "eval.jsonl").exists()
+    assert build(tmp_path, out, holdout_counts={b["schema_id"]: 1}) == (1, 0, 1, 1)
+    assert read(out / "train.jsonl") == [verified]
+    original_test, supplemental = read(out / "test.jsonl")
+    assert original_test["id"] == evaluation["id"] and original_test["text"] == evaluation["text"]
+    assert original_test["meta"]["verification_status"] == "verified"
+    assert supplemental == reject
 
 
 def test_corpus_covers_pool_and_all_hard_inss_files(tmp_path):
