@@ -123,7 +123,7 @@ for subset in verified diagnostic; do
   fi
   section=err4b_inss3_$subset
   refs=()
-  for ref in qwen3-4b-inss3-base llama-3.3-70b-inss3; do
+  for ref in qwen3-4b-inss3-base qwen3-4b-inss3-s2-selfdistill llama-3.3-70b-inss3; do
     ref_preds=$E/$ref.$subset.preds.jsonl
     if [ "$ref" != "$focus" ] && [ -f "$ref_preds" ]; then refs+=(--model "$ref=$ref_preds" --ref "$ref"); fi
   done

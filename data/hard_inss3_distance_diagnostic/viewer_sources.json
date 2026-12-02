@@ -4,6 +4,7 @@
   "verification_status": "distance_only_reject",
   "preds": {
     "qwen3-4b-inss3-base": "outputs/eval/qwen3-4b-inss3-base.diagnostic.preds.jsonl",
+    "qwen3-4b-ft (s2 self-distill)": "outputs/eval/qwen3-4b-inss3-s2-selfdistill.diagnostic.preds.jsonl",
     "llama-3.3-70b-openrouter": "outputs/eval/llama-3.3-70b-inss3.diagnostic.preds.jsonl",
     "qwen3-4b-inss3-stage2-plus": "outputs/eval/qwen3-4b-inss3-stage2-plus.diagnostic.preds.jsonl"
   }

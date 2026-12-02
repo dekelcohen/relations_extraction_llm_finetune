@@ -47,6 +47,8 @@ which records them in `hf_artifacts.json`.
 
 Llama 3.3 70B OpenRouter completed both Hard INSS 3 holdouts: slot-F1 **0.8381** on the 22 verified rows and **0.8953** against the unverified labels on the 15 diagnostic rows.
 
+The original Qwen3-4B self-distilled stage-2 adapter (`Shani123/re-qwen3-4b-sft-cot-stage2`) is a separate baseline on the same two holdouts. Its scores distinguish the effect of the new INSS training rows from the gain over the base model.
+
 **Local report:** `scripts/build_report.sh` can rebuild from available predictions, skipping absent historical runs. Serve `outputs/` locally with `python -m http.server 8112 --bind 127.0.0.1 --directory outputs` and open `http://127.0.0.1:8112/report/pilot_compare.html`.
 | # | Milestone | State |
 |---|---|---|

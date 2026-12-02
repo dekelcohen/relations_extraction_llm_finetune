@@ -61,6 +61,7 @@ SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss
         "INSS 3 verified", "INSS 3 diagnostic"]
 for label, stem in (
     ("Qwen3-4B base (INSS 3)", "qwen3-4b-inss3-base"),
+    ("qwen3-4b-ft (s2 self-distill)", "qwen3-4b-inss3-s2-selfdistill"),
     ("Qwen3-4B stage 2 + INSS 3", "qwen3-4b-inss3-stage2-plus"),
     ("llama-3.3-70b", "llama-3.3-70b-inss3"),
 ):
