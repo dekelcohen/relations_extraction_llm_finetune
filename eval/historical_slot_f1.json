@@ -1,0 +1,12 @@
+{
+  "source": "docs/status.md (milestones A1 and A2; historical lenient slot-F1, rounded to 3 decimals)",
+  "models": {
+    "qwen3.8-27b base (FP8)": {"pilot": 0.936, "grpo_dev": 0.621, "test_long": 0.490},
+    "qwen3.8-27b base (INT4 default)": {"pilot": 0.953, "grpo_dev": 0.928, "test_long": 0.855},
+    "qwen3.8-27b-ft s1 (INT4 default)": {"pilot": 0.984, "grpo_dev": 0.972, "test_long": 0.967},
+    "qwen3.8-27b-ft s2 (INT4 default)": {"pilot": 0.967, "grpo_dev": 0.991, "test_long": 0.985, "hard_inss": 0.905},
+    "qwen3.8-27b base (medium)": {"pilot": 0.966, "grpo_dev": 0.987, "test_long": 0.986, "hard_inss": 0.911},
+    "qwen3.8-27b-ft s1 (medium)": {"pilot": 0.979, "grpo_dev": 0.980, "test_long": 0.972, "hard_inss": 0.921},
+    "qwen3.8-27b-ft s2 (medium)": {"pilot": 0.962, "grpo_dev": 0.992, "test_long": 0.987, "hard_inss": 0.906}
+  }
+}

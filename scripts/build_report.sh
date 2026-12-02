@@ -114,6 +114,8 @@ for subset in verified diagnostic; do
   if [ ! -f "$E/$focus.$subset.preds.jsonl" ]; then focus=qwen3-4b-inss3-base; fi
   preds=$E/$focus.$subset.preds.jsonl
   [ -f "$preds" ] || continue
+  focus_label=$focus
+  if [ "$focus" = qwen3-4b-inss3-base ]; then focus_label="Qwen3-4B base"; fi
   if [ "$subset" = verified ]; then
     title="Hard INSS 3: Error Analysis (22 verified test documents)"
     status=verified; dataset=hard_inss3_verified_test
@@ -125,11 +127,13 @@ for subset in verified diagnostic; do
   refs=()
   for ref in qwen3-4b-inss3-base qwen3-4b-inss3-s2-selfdistill llama-3.3-70b-inss3; do
     ref_preds=$E/$ref.$subset.preds.jsonl
-    if [ "$ref" != "$focus" ] && [ -f "$ref_preds" ]; then refs+=(--model "$ref=$ref_preds" --ref "$ref"); fi
+    ref_label=$ref
+    if [ "$ref" = qwen3-4b-inss3-base ]; then ref_label="Qwen3-4B base"; fi
+    if [ "$ref" != "$focus" ] && [ -f "$ref_preds" ]; then refs+=(--model "$ref_label=$ref_preds" --ref "$ref_label"); fi
   done
   python eval/append_errors.py --report outputs/report/pilot_compare.html --id "$section" --after "$after" \
     --title "$title" --rows data/hard_inss3_distance_mix/test.jsonl --verification-status "$status" --lenient-scores \
-    --model "$focus=$preds" "${refs[@]}" --em "$focus" --viewer_url "$VURL" --viewer_dataset "$dataset"
+    --model "$focus_label=$preds" "${refs[@]}" --em "$focus_label" --viewer_url "$VURL" --viewer_dataset "$dataset"
   after=$section
 done
 if [ -f "$E/qwen3.8-27b-int4-medium-think.preds.jsonl" ] && [ -f "$E/qwen3.8-27b-ft-stage2-int4-medium-think.preds.jsonl" ]; then

@@ -21,6 +21,7 @@ from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate  # noqa: E402
 
 E = ROOT / "outputs" / "eval"
+ARCHIVE = Path(__file__).with_name("historical_slot_f1.json")
 
 # label -> {set: preds path}. pilot uses the "-think" naming; grpo_dev/test_long/hard_inss use ".<set>.".
 MODELS = {
@@ -60,7 +61,7 @@ MODELS = {
 SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
         "INSS 3 verified", "INSS 3 diagnostic"]
 for label, stem in (
-    ("Qwen3-4B base (INSS 3)", "qwen3-4b-inss3-base"),
+    ("Qwen3-4B base", "qwen3-4b-inss3-base"),
     ("qwen3-4b-ft (s2 self-distill)", "qwen3-4b-inss3-s2-selfdistill"),
     ("Qwen3-4B stage 2 + INSS 3", "qwen3-4b-inss3-stage2-plus"),
     ("llama-3.3-70b", "llama-3.3-70b-inss3"),
@@ -68,6 +69,21 @@ for label, stem in (
     MODELS.setdefault(label, {}).update({
         f"INSS 3 {subset}": E / f"{stem}.{subset}.preds.jsonl" for subset in ("verified", "diagnostic")
     })
+for s in ("pilot", "grpo_dev", "test_long", "hard_inss"):
+    suffix = "-think.preds.jsonl" if s == "pilot" else f".{s}.preds.jsonl"
+    preferred = E / f"qwen3-4b-awq{suffix}"
+    MODELS["Qwen3-4B base"][s] = (
+        preferred if preferred.is_file() or preferred.with_suffix(".jsonl.metrics.json").is_file()
+        else E / f"qwen3-4b{suffix}"
+    )
+for label, stem in (
+    ("qwen3.8-27b base (FP8)", "qwen3.8-27b-fp8"),
+    ("qwen3.8-27b base (INT4 default)", "qwen3.8-27b-int4"),
+    ("qwen3.8-27b-ft s1 (INT4 default)", "qwen3.8-27b-ft-int4"),
+    ("qwen3.8-27b-ft s2 (INT4 default)", "qwen3.8-27b-ft-stage2-int4"),
+):
+    MODELS[label] = {s: E / (f"{stem}-think.preds.jsonl" if s == "pilot" else f"{stem}.{s}.preds.jsonl")
+                     for s in ("pilot", "grpo_dev", "test_long", "hard_inss")}
 
 SAMPLE_SRC = {
     "pilot": ("data/pilot/samples.jsonl",), "grpo_dev": ("data/stage_2_RL_GRPO/samples_he.jsonl", "data/stage_2_RL_GRPO/samples_fa.jsonl"),
@@ -156,16 +172,18 @@ def main():
     keep70 = {s["id"] for s in cache["test_long"]} - trunc_ids
     print(f"test_long: excluding {len(trunc_ids)} truncated docs -> {len(keep70)} kept")
 
+    archived = json.loads(ARCHIVE.read_text(encoding="utf-8"))
+    archived_cells = set()
     table = {}
     for label, by_set in MODELS.items():
         row = {}
         for s in ("pilot", "grpo_dev", "test_long", "hard_inss"):
             p = by_set.get(s)
-            if not p or not p.exists():
+            if not p:
                 row[s] = None
                 continue
             v = metrics_slot_f1(p)
-            if v is None:  # not pre-scored (Llama/Sonnet on most sets) -> compute once, cache next to the preds
+            if v is None and p.exists():  # not pre-scored (Llama/Sonnet on most sets)
                 v = slot_f1(cache[s], p)
                 if v is not None:
                     mp = p.with_suffix(p.suffix + ".metrics.json")
@@ -175,7 +193,11 @@ def main():
         row["test_long (70, no trunc)"] = slot_f1(cache["test_long"], p, keep70) if p and p.exists() else None
         for s in ("INSS 3 verified", "INSS 3 diagnostic"):
             p = by_set.get(s)
-            row[s] = metrics_slot_f1(p) if p and p.exists() else None
+            row[s] = metrics_slot_f1(p) if p else None
+        for s, value in archived["models"].get(label, {}).items():
+            if row[s] is None:
+                row[s] = value
+                archived_cells.add((label, s))
         table[label] = row
 
     def fmt(v):
@@ -184,7 +206,9 @@ def main():
     best = {s: max((table[l][s] for l in table if table[l][s] is not None), default=None) for s in SETS}
     rows = ""
     for label, row in table.items():
-        cells = "".join(f"<td{' class=best' if row[s] == best[s] and row[s] is not None else ''}>{fmt(row[s])}</td>" for s in SETS)
+        cells = "".join(
+            f"<td{' class=best' if row[s] == best[s] and row[s] is not None else ''}>{fmt(row[s])}"
+            f"{'<sup>&dagger;</sup>' if (label, s) in archived_cells else ''}</td>" for s in SETS)
         rows += f"<tr><td class=g>{html.escape(label)}</td>{cells}</tr>"
     summary = (
         "<h2 id='summary'>Summary: slot-F1 per model &times; eval set</h2>"
@@ -193,7 +217,8 @@ def main():
         "set minus the 10 docs where qwen3-4b-ft (s2) hit the token limit, so every model is compared on the identical 70 docs; "
         "hard_inss = 39 hard INSS-hosted docs, he+fa, up to 9.6k chars (never trained on). "
         "INSS 3 verified = 22 held-out documents; INSS 3 diagnostic = 15 held-out documents with unverified labels. "
-        "Bold/shaded = best in that column. &ndash; = not run on that set.</p>"
+        "Bold/shaded = best in that column. &ndash; = no score available in the report inputs. "
+        f"&dagger; = {html.escape(archived['source'])}; prediction-level analysis requires the original predictions.</p>"
         "<table><tr><th>model</th>" + "".join(f"<th>{html.escape(s)}</th>" for s in SETS) + "</tr>" + rows + "</table>")
 
     nav_targets = [("summary", "Summary"), ("train-runs", "Training runs"), ("", "Pilot overview"),
