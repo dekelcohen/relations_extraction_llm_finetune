@@ -31,22 +31,43 @@ def copilot_command() -> list[str]:
     return [exe]
 
 
+def extraction_prompt(row, part):
+    messages = chunk_prompt(row, part)
+    prompt = "\n\n".join(m["content"] for m in messages)
+    return prompt + '\n\nReturn only the JSON object. Preserve JSON key quotation marks; do not use Markdown fences.'
+
+
+def assistant_text(stdout: str) -> str:
+    answer = ""
+    for line in stdout.split("\n"):
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        if event.get("type") == "assistant.message":
+            content = event.get("data", {}).get("content")
+            if isinstance(content, str) and content.strip():
+                answer = content.strip()
+    return answer
+
+
 def predict(exe, row):
     raws = []
     for part in chunking.split(row["text"]) or [None]:
-        messages = chunk_prompt(row, part)
-        prompt = "\n\n".join(m["content"] for m in messages)
-        prompt += '\n\nReturn only the JSON object. Preserve JSON key quotation marks; do not use Markdown fences.'
         cmd = [*exe, "--model", MODEL.removeprefix("copilot-"), "--no-custom-instructions", "--disable-builtin-mcps",
-               "--available-tools", "none", "--silent", "--stream", "off", "-p", prompt]
+               "--available-tools", "none", "--silent", "--stream", "off", "--output-format", "json",
+               "-p", extraction_prompt(row, part)]
         for attempt in range(2):
             try:
                 result = subprocess.run(cmd, encoding="utf-8", errors="replace", capture_output=True, timeout=180)
-                if result.returncode == 0 and result.stdout.strip():
-                    raws.append(result.stdout.strip())
+                raw = assistant_text(result.stdout) if result.returncode == 0 else ""
+                if raw:
+                    raws.append(raw)
                     break
                 if attempt:
-                    raise RuntimeError(f"Copilot returned exit {result.returncode} or empty output")
+                    raise RuntimeError(f"Copilot returned exit {result.returncode} or no assistant message")
+            except json.JSONDecodeError:
+                if attempt:
+                    raise RuntimeError("Copilot did not return valid JSONL events") from None
             except subprocess.TimeoutExpired:
                 if attempt:
                     raise RuntimeError("Copilot request timed out") from None

@@ -22,7 +22,7 @@ def load(p):
     return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", required=True)
     ap.add_argument("--id", required=True)
@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--verification-status", help="Only analyze rows with this meta.verification_status")
     ap.add_argument("--after", help="Insert after this report section ID instead of at the end")
     ap.add_argument("--lenient-scores", action="store_true", help="Show a lenient score table before Error Analysis")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if not any(spec.split("=", 1)[0] == a.em and os.path.isfile(spec.split("=", 1)[1]) for spec in a.model):
         print(f"skip {a.id}: predictions for {a.em} not found")
         return

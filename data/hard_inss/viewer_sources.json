@@ -1,7 +1,9 @@
 {
  "preds": {
-  "Sonnet 5.5 (Copilot)": "outputs/eval/sonnet-5.5-copilot.hard_inss.preds.jsonl",
+  "Sonnet 5.5": "outputs/eval/sonnet-5.5-copilot.hard_inss.preds.jsonl",
+  "qwen3-4b-ft (s1)": "outputs/eval/qwen3-4b-ft-s1.hard_inss.preds.jsonl",
   "llama-3.3-70b": "data/hard_inss/preds_weak.jsonl",
+  "GLM-5.3 (OpenRouter)": "outputs/eval/glm-5.3.hard_inss.preds.jsonl",
   "qwen3-4b-grpo": "outputs/eval/grpo.hard_inss.preds.jsonl",
   "qwen3-4b-ft-stage2": "outputs/eval/qwen3-4b-ft-stage2-awq.hard_inss.preds.jsonl",
   "qwen3.5-9b-ft": "outputs/eval/qwen3.5-9b-ft.hard_inss.preds.jsonl",

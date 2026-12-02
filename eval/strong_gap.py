@@ -186,8 +186,9 @@ def main():
                 items = res[s][m]["items"]
                 body = ""
                 for k, v in sorted(groups(items).items(), key=lambda kv: -len(kv[1])):
-                    rows = "".join(f"<tr><td>{link(e['id'])}</td><td>{e['slot'] or '(record)'}</td><td class=v>{esc(str(e['gold']))}</td>"
-                                   f"<td class=v>{esc(str(e['pred']))}</td></tr>" for e in v[:3])
+                    rows = "".join(f"<tr><td>{link(e['id'])}</td><td>{e['slot'] or '(record)'}</td>"
+                                   f"<td class='v notranslate' translate=no>{esc(str(e['gold']))}</td>"
+                                   f"<td class='v notranslate' translate=no>{esc(str(e['pred']))}</td></tr>" for e in v[:3])
                     body += (f"<details><summary><b>{esc(k)}</b> ({len(v)})</summary><table><tr><th>id</th><th>slot</th>"
                              f"<th>gold</th><th>pred</th></tr>{rows}</table></details>")
                 h += f"<details><summary><b>{s} &mdash; {m}</b> ({len(items)} items)</summary>{body}</details>"

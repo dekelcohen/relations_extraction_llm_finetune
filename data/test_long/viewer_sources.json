@@ -1,8 +1,9 @@
 {
  "preds": {
-  "sonnet-5.5": "data/test_long/preds_strong.jsonl",
+  "Sonnet 5.5": "data/test_long/preds_strong.jsonl",
   "llama-3.3-70b": "data/test_long/preds_weak.jsonl",
-  "qwen3-4b-ft": "outputs/eval/sft.test_long.preds.jsonl",
+  "GLM-5.3 (OpenRouter)": "outputs/eval/glm-5.3.test_long.preds.jsonl",
+  "qwen3-4b-ft": "outputs/eval/qwen3-4b-ft-s1.test_long.preds.jsonl",
   "qwen3-4b-grpo": "outputs/eval/grpo.test_long.preds.jsonl",
   "qwen3-4b-ft-stage2": "outputs/eval/qwen3-4b-ft-stage2-awq.test_long.preds.jsonl",
   "qwen3.5-9b-ft": "outputs/eval/qwen3.5-9b-ft.test_long.preds.jsonl",

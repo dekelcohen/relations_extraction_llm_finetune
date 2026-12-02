@@ -1,6 +1,7 @@
 {
-  "source": "docs/status.md (milestones A1 and A2; historical lenient slot-F1, rounded to 3 decimals)",
+  "source": "docs/status.md (milestones A1–A3; historical slot-F1, rounded to 3 decimals)",
   "models": {
+    "qwen3-4b-ft (s1)": {"pilot": 0.958, "grpo_dev": 0.853, "test_long": 0.847},
     "qwen3.8-27b base (FP8)": {"pilot": 0.936, "grpo_dev": 0.621, "test_long": 0.490},
     "qwen3.8-27b base (INT4 default)": {"pilot": 0.953, "grpo_dev": 0.928, "test_long": 0.855},
     "qwen3.8-27b-ft s1 (INT4 default)": {"pilot": 0.984, "grpo_dev": 0.972, "test_long": 0.967},

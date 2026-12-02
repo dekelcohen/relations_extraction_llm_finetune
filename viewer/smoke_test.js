@@ -61,6 +61,8 @@ async function main() {
 
     const headerCols = window.document.querySelectorAll("table.record-table th").length;
     if (headerCols === 0) throw new Error("records panel did not render any columns");
+    if (window.document.querySelector("table.record-table:not([translate=no])"))
+      throw new Error("record comparison allows browser translation of scorer values");
 
     const model = models[0];
     window.state.activeModels.add(model);

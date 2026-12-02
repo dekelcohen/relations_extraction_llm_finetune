@@ -238,8 +238,9 @@ def render_model_errors(labels, errors, em, refs, link, hc_desc, audit=None, tit
         for e in es[:n_ex]:
             v = audit_verdict(e, em, audit) if audit else None
             out += (f"<tr><td>{link(e['id'])}</td><td>{e['lang']}</td><td>{e['cat']}</td><td>{e['slot'] or ''}</td>"
-                    f"<td class=v>{esc(str(e['gold']))}</td><td class=v>{esc(str(e['pred']))}</td>"
-                    + (f"<td class=v>{esc(str(extra(e)))}</td>" if extra else "")
+                    f"<td class='v notranslate' translate=no>{esc(str(e['gold']))}</td>"
+                    f"<td class='v notranslate' translate=no>{esc(str(e['pred']))}</td>"
+                    + (f"<td class='v notranslate' translate=no>{esc(str(extra(e)))}</td>" if extra else "")
                     + f"<td>{' '.join(e['hc'])}</td>" + (f"<td>{esc(verdict_label(v) or '')}</td>" if audit else "") + "</tr>")
         return out
     hdr = lambda x="": ("<tr><th>id</th><th>lang</th><th>category</th><th>slot</th><th>gold</th><th>pred</th>" + x  # noqa: E731

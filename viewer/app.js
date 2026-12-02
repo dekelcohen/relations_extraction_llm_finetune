@@ -402,7 +402,7 @@ function renderRecordsPanel(sample) {
 
   (sample.records || []).forEach((rec, ri) => {
     const slotNames = Object.keys(rec).filter((k) => k !== "main_entity");
-    const table = el("table", { class: "record-table" });
+    const table = el("table", { class: "record-table notranslate", translate: "no" });
     table.appendChild(el("caption", { text: rec.main_entity || `record ${ri + 1}` }));
     const headRow = el("tr", {}, [el("th", { text: "slot" }), el("th", { text: "gold" })]);
     for (const model of models) headRow.appendChild(el("th", { text: model }));

@@ -1,7 +1,7 @@
 {
  "preds": {
   "sonnet-cot": ["data/stage_2_RL_GRPO/cot_he/teacher_raw.jsonl", "data/stage_2_RL_GRPO/cot_fa/teacher_raw.jsonl"],
-  "sonnet-5.5": "data/stage_2_RL_GRPO/preds_strong.jsonl",
+  "Sonnet 5.5": "data/stage_2_RL_GRPO/preds_strong.jsonl",
   "llama-3.3-70b": "data/stage_2_RL_GRPO/preds_weak.jsonl",
   "qwen3-4b-ft": "outputs/eval/sft.grpo_dev.preds.jsonl",
   "qwen3-4b-grpo": "outputs/eval/grpo-final.grpo_dev.preds.jsonl",

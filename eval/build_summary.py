@@ -1,6 +1,6 @@
 """Build the cross-dataset summary table (one row per model, one column per eval set) and an HTML nav/dropdown,
-inserted near the top of the report (right after <h1>). Reuses outputs/eval/*.metrics.json when present (same
-strict scorer as the per-set sections); computes and caches the rest (Llama/Sonnet on sets without a saved file).
+inserted near the top of the report (right after <h1>). Reuses saved metrics when present and scores available
+predictions for older sets that lack a sidecar.
 
 python eval/build_summary.py --report outputs/report/pilot_compare.html
 """
@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "train"))
 from hf_data import resolve_path  # noqa: E402
+from eval.inss3_report import VIEWS, load_view  # noqa: E402
 from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate  # noqa: E402
 
@@ -55,26 +56,21 @@ MODELS = {
                                    "hard_inss": E / "qwen3.8-27b-ft-stage2-int4-medium.hard_inss.preds.jsonl"},
     "llama-3.3-70b": {"pilot": ROOT / "data/pilot/preds_weak.jsonl", "grpo_dev": ROOT / "data/stage_2_RL_GRPO/preds_weak.jsonl",
                       "test_long": ROOT / "data/test_long/preds_weak.jsonl", "hard_inss": ROOT / "data/hard_inss/preds_weak.jsonl"},
-    "sonnet-5.5": {"pilot": ROOT / "data/pilot/preds_strong.jsonl", "grpo_dev": ROOT / "data/stage_2_RL_GRPO/preds_strong.jsonl",
-                   "test_long": ROOT / "data/test_long/preds_strong.jsonl"},
+    "Sonnet 5.5": {"pilot": ROOT / "data/pilot/preds_strong.jsonl", "grpo_dev": ROOT / "data/stage_2_RL_GRPO/preds_strong.jsonl",
+                   "test_long": ROOT / "data/test_long/preds_strong.jsonl",
+                   "hard_inss": E / "sonnet-5.5-copilot.hard_inss.preds.jsonl"},
+    "GLM-5.3 (OpenRouter)": {s: E / f"glm-5.3.{s}.preds.jsonl" for s in ("test_long", "hard_inss")},
 }
+METRIC_MODEL_IDS = {"GLM-5.3 (OpenRouter)": "z-ai/glm-5.3"}
 SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
         "INSS 3 verified", "INSS 3 diagnostic"]
-for label, stem in (
-    ("Qwen3-4B base", "qwen3-4b-inss3-base"),
-    ("qwen3-4b-ft (s2 self-distill)", "qwen3-4b-inss3-s2-selfdistill"),
-    ("Qwen3-4B stage 2 + INSS 3", "qwen3-4b-inss3-stage2-plus"),
-    ("llama-3.3-70b", "llama-3.3-70b-inss3"),
-    ("Sonnet 5.5 (Copilot)", "sonnet-5.5-copilot"),
-):
-    MODELS.setdefault(label, {}).update({
-        f"INSS 3 {subset}": E / f"{stem}.{subset}.preds.jsonl" for subset in ("verified", "diagnostic")
-    })
-    MODELS["Sonnet 5.5 (Copilot)"]["hard_inss"] = E / "sonnet-5.5-copilot.hard_inss.preds.jsonl"
-    MODELS["qwen3.8-27b-ft s2 (medium)"].update({
-        f"INSS 3 {subset}": E / f"qwen3.8-27b-ft-stage2-int4-medium.inss3-{subset}.preds.jsonl"
-        for subset in ("verified", "diagnostic")
-    })
+for subset, dataset, _ in VIEWS:
+    for label, path in load_view(dataset)["preds"].items():
+        MODELS.setdefault(label, {})[f"INSS 3 {subset}"] = ROOT / path
+MODELS["qwen3-4b-ft (s1)"]["hard_inss"] = E / "qwen3-4b-ft-s1.hard_inss.preds.jsonl"
+s1_test_long = E / "qwen3-4b-ft-s1.test_long.preds.jsonl"
+if s1_test_long.is_file() or s1_test_long.with_suffix(".jsonl.metrics.json").is_file():
+    MODELS["qwen3-4b-ft (s1)"]["test_long"] = s1_test_long
 for s in ("pilot", "grpo_dev", "test_long", "hard_inss"):
     suffix = "-think.preds.jsonl" if s == "pilot" else f".{s}.preds.jsonl"
     preferred = E / f"qwen3-4b-awq{suffix}"
@@ -107,7 +103,7 @@ def read_jsonl(p):
 def samples_for(set_name: str) -> list[dict]:
     pool = {s["id"]: s for f in SAMPLE_SRC[set_name] for s in read_jsonl(ROOT / f)}
     ids = [r["id"] for r in read_jsonl(ROOT / EVAL_IDS[set_name])]
-    return [pool[i] for i in ids if i in pool]  # drops duplicate ids (e.g. hard_inss dev has one repeat)
+    return [pool[i] for i in ids if i in pool]
 
 
 def truncated_ids(path: Path) -> set[str]:
@@ -134,10 +130,11 @@ def slot_f1(samples: list[dict], preds_path: Path, keep_ids: set[str] | None = N
     return aggregate(list(res.values())).get("slot_f1")
 
 
-def metrics_slot_f1(path: Path) -> float | None:
+def metrics_slot_f1(path: Path, model_id: str | None = None) -> float | None:
     mp = path.with_suffix(path.suffix + ".metrics.json")
     if mp.exists():
-        return json.load(mp.open()).get("report", {}).get("all", {}).get("slot_f1")
+        report = json.loads(mp.read_text(encoding="utf-8")).get("report", {})
+        return (report.get("all") or report.get(model_id, {}).get("all", {})).get("slot_f1")
     return None
 
 
@@ -188,12 +185,9 @@ def main():
             if not p:
                 row[s] = None
                 continue
-            v = metrics_slot_f1(p)
+            v = metrics_slot_f1(p, METRIC_MODEL_IDS.get(label))
             if v is None and p.exists():  # not pre-scored (Llama/Sonnet on most sets)
                 v = slot_f1(cache[s], p)
-                if v is not None:
-                    mp = p.with_suffix(p.suffix + ".metrics.json")
-                    mp.write_text(json.dumps({"report": {"all": {"slot_f1": round(v, 4), "n": len(cache[s])}}}, indent=1))
             row[s] = v
         p = by_set.get("test_long")
         row["test_long (70, no trunc)"] = slot_f1(cache["test_long"], p, keep70) if p and p.exists() else None
@@ -223,6 +217,7 @@ def main():
         "set minus the 10 docs where qwen3-4b-ft (s2) hit the token limit, so every model is compared on the identical 70 docs; "
         "hard_inss = 39 hard INSS-hosted docs, he+fa, up to 9.6k chars (never trained on). "
         "INSS 3 verified = 22 held-out documents; INSS 3 diagnostic = 15 held-out documents with unverified labels. "
+        "Sonnet 5.5 uses historical OpenRouter results on pilot, grpo_dev, and test_long, and Copilot on the three INSS sets. "
         "Bold/shaded = best in that column. &ndash; = no score available in the report inputs. "
         f"&dagger; = {html.escape(archived['source'])}; prediction-level analysis requires the original predictions.</p>"
         "<table><tr><th>model</th>" + "".join(f"<th>{html.escape(s)}</th>" for s in SETS) + "</tr>" + rows + "</table>")

@@ -389,7 +389,8 @@ def main():
         if audit:  # audited errors first, so the verdicts show up among the listed examples
             es = sorted(es, key=lambda e: audit_verdict(e, err_model, audit) is None)
         rows = "".join(f"<tr><td>{link(e['id'])}</td><td>{e['lang']}</td>{tip(e['cat'], CAT_DESC.get(e['cat']), 'td')}<td>{e['slot'] or ''}</td>"
-                       f"<td class=v>{html.escape(str(e['gold']))}</td><td class=v>{html.escape(str(e['pred']))}</td>"
+                       f"<td class='v notranslate' translate=no>{html.escape(str(e['gold']))}</td>"
+                       f"<td class='v notranslate' translate=no>{html.escape(str(e['pred']))}</td>"
                        f"<td>{' '.join(tip(h, HC_DESC.get(h)) for h in e['hc'])}</td>{verdict_td(e) if audit else ''}</tr>" for e in es[:12])
         ex_html.append(f"<details><summary><b>{r}</b> ({len(es)}) &mdash; {html.escape(ROOTS[r])}</summary><table>"
                        f"<tr><th>id</th><th>lang</th>{tip('category', 'Mechanical error category (see table below).', 'th')}<th>slot</th><th>gold</th><th>pred</th>"
