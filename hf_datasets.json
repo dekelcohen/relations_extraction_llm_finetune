@@ -91,6 +91,17 @@
     "test.jsonl"
    ]
   },
+  "inss_synth_comparison": {
+   "repo": "Shani123/re-inss-hard",
+   "path_in_repo": "inss_synth_comparison",
+   "revision": "3b9b150602ecc208a7fdbc572368f668d13ced52",
+   "files": [
+    "qwen/plan.jsonl",
+    "llama/plan.jsonl",
+    "llama/attempts.jsonl",
+    "llama/ledger.jsonl"
+   ]
+  },
   "raw/inss": {
    "repo": "Shani123/re-inss-hard",
    "path_in_repo": "raw",

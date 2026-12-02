@@ -183,6 +183,18 @@ def test_judge_budget_cap(tmp_path):
     assert B3.ledger(tmp_path)["judge_calls"] == 1
 
 
+def test_pregenerated_candidate_uses_the_same_gold_validation(tmp_path, monkeypatch):
+    a = argparse.Namespace(mock=False, max_attempts=1, max_gen_calls=1, max_judge_calls=1,
+                           model="external",
+                           generation_responses={"case": '{"text": "short", "records": [{"main_entity": "Sara"}]}'})
+    spec = {**M.plan(1)[0], "id": "case"}
+    monkeypatch.setattr(B3, "chat", lambda *args, **kwargs: pytest.fail("unexpected provider call"))
+    B3.run_one(spec, a, tmp_path, {}, B3.ledger(tmp_path))
+    [attempt] = B3.read(tmp_path / "attempts.jsonl")
+    assert attempt["status"] == "prog_fail"
+    assert "length:5" in attempt["issues"]
+
+
 def test_pilot_resumable_and_budget(tmp_path):
     out = tmp_path / "o"
     a = type("A", (), dict(out=str(out), n=6, seed=1, limit=0, ids=None, model="m", judge="j", reasoning_effort="medium",

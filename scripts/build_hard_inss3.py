@@ -208,8 +208,12 @@ def run_one(spec, a, out, corpus, state):
         else:
             if not reserve(out, "gen_calls", spec["id"], state, a.max_gen_calls):
                 return
-            raw = chat([{"role": "user", "content": M.build_prompt(spec)}], a.model, temperature=0.9, max_tokens=16000,
-                       salt=f"{spec['id']}-a{attempt}-e{len(prior) - len(real)}", reasoning_effort=a.reasoning_effort)
+            responses = getattr(a, "generation_responses", None)
+            if responses is None:
+                raw = chat([{"role": "user", "content": M.build_prompt(spec)}], a.model, temperature=0.9, max_tokens=16000,
+                           salt=f"{spec['id']}-a{attempt}-e{len(prior) - len(real)}", reasoning_effort=a.reasoning_effort)
+            else:
+                raw = responses[spec["id"]]
             o = parse_json_obj(raw) or {}
     except Exception as e:  # provider failure: log, keep going; does not consume an attempt
         append(out / "attempts.jsonl", {**row, "status": "provider_error", "error": repr(e)[:300]})
@@ -289,6 +293,13 @@ def cmd_run(a):
     if a.ids:
         specs = [s for s in specs if s["id"] in a.ids]
     specs = specs[:a.limit] if a.limit else specs
+    if getattr(a, "generation_responses", None):
+        rows = read(Path(a.generation_responses))
+        a.generation_responses = {r["id"]: r["raw"] for r in rows}
+        if (a.max_attempts != 1 or len(rows) != len(a.generation_responses)
+                or not {s["id"] for s in specs} <= a.generation_responses.keys()
+                or any(not isinstance(raw, str) for raw in a.generation_responses.values())):
+            raise SystemExit("Pre-generated responses require --max-attempts 1 and one response per selected ID.")
     if not a.mock and not a.confirm_live:
         print("DRY RUN (no LLM calls). Would run", len(specs), "specs, <=", len(specs) * a.max_attempts, "generation calls "
               f"({a.model}, effort {a.reasoning_effort}) and <= {a.max_judge_calls} judge calls ({a.judge}). Add --confirm-live.")
@@ -480,6 +491,7 @@ def main():
     ap.add_argument("--max-errors", type=int, default=3, dest="max_errors", help="provider errors per spec before it is skipped")
     ap.add_argument("--max-judge-calls", type=int, default=200, dest="max_judge_calls")
     ap.add_argument("--max-gen-calls", type=int, default=250, dest="max_gen_calls")
+    ap.add_argument("--generation-responses", help="JSONL of pre-generated {id, raw} responses; requires --max-attempts 1")
     ap.add_argument("--confirm-live", action="store_true", dest="confirm_live")
     ap.add_argument("--mock", action="store_true")
     a = ap.parse_args()

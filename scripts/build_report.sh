@@ -120,4 +120,7 @@ python eval/inss3_report.py --report outputs/report/pilot_compare.html --viewer-
 if [ -f "$E/qwen3.8-27b-int4-medium-think.preds.jsonl" ] && [ -f "$E/qwen3.8-27b-ft-stage2-int4-medium-think.preds.jsonl" ]; then
   python eval/strong_gap.py --report outputs/report/pilot_compare.html --viewer_url "$VURL"
 fi
+if [ -f eval/inss_synth_comparison.json ]; then
+  python scripts/build_inss_synth_report.py
+fi
 python eval/build_summary.py --report outputs/report/pilot_compare.html   # top summary table (all sets x models) + nav dropdown

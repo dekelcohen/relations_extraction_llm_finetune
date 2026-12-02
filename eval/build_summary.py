@@ -240,6 +240,8 @@ def main():
     nav = ("<nav style='margin:8px 0'><label>Jump to: <select onchange=\"if(this.value) location.hash=this.value\">"
            + "".join(f"<option value='{html.escape(t)}'>{html.escape(n)}</option>" for t, n in nav_targets)
            + "</select></label></nav>")
+    if Path(a.report).with_name("inss_synth_comparison.html").is_file():
+        nav += '<p><a href="inss_synth_comparison.html">Hard INSS generation comparison: Qwen 27B vs Llama 70B</a></p>'
     train_runs = training_runs_table()
 
     doc = re.sub(r"<!--sec:top-summary-->.*?<!--/sec:top-summary-->", "", doc, flags=re.S)
