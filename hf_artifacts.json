@@ -30,5 +30,9 @@
  "outputs/sft-cot-qwen3-8b-stage2": {
   "repo": "Shani123/re-qwen3-8b-sft-cot-stage2",
   "type": "model"
+ },
+ "outputs/sft-qwen3-4b-inss3-stage2-plus": {
+  "repo": "Shani123/re-qwen3-4b-inss3-stage2-plus",
+  "type": "model"
  }
 }
