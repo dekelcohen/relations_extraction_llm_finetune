@@ -42,6 +42,9 @@ def section(a) -> str:
     labels, agg = [], {}
     for spec in a.model:
         label, path = spec.split("=", 1)
+        if a.skip_missing_models and not os.path.isfile(path):
+            print(f"skip {label}: {path} not found")
+            continue
         preds = {x["id"]: x["raw"] for x in load(path)}
         sub = [r for r in rows if r["id"] in preds]
         labels.append(label)
@@ -69,6 +72,7 @@ def main():
     ap.add_argument("--rows", required=True)
     ap.add_argument("--model", action="append", required=True, help="label=preds.jsonl, in column order")
     ap.add_argument("--note", default="")
+    ap.add_argument("--skip-missing-models", action="store_true")
     a = ap.parse_args()
     with open(a.report, encoding="utf-8") as f:
         h = f.read()

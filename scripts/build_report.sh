@@ -26,7 +26,7 @@ NOTES=(--note "sonnet-5.5=anthropic/claude-sonnet-5.5 via OpenRouter, T=0" --not
   --note "qwen3-4b-ft-stage2=qwen3-4b-ft + stage-2 SFT continued on data/sft_stage2/train_selfdistill.jsonl (same recipe/data as qwen3.8-27b-ft-stage2-int4, lr 5e-5, 2 ep), same thinking settings")
 NOTES+=(--note "qwen3.5-9b-ft=unsloth/Qwen3.5-9B + stage-1 QLoRA adapter (4-bit HF backend, thinking, max 5120 tokens)"
   --note "qwen3.5-9b-ft-stage2=stage-1 adapter continued on data/sft_stage2/train_selfdistill.jsonl (4-bit HF backend, thinking, max 5120 tokens)")
-python eval/compare_report.py --samples $P/samples.jsonl --model sonnet-5.5=$P/preds_strong.jsonl --model llama-3.3-70b=$P/preds_weak.jsonl \
+python eval/compare_report.py --skip-missing-models --samples $P/samples.jsonl --model sonnet-5.5=$P/preds_strong.jsonl --model llama-3.3-70b=$P/preds_weak.jsonl \
   --model qwen3-4b=$E/qwen3-4b-think.preds.jsonl --model qwen3-4b-ft=$E/qwen3-4b-ft-think.preds.jsonl \
   --model qwen3-4b-nothink=$E/qwen3-4b-nothink.preds.jsonl --model qwen3-4b-ft-nothink=$E/qwen3-4b-ft-nothink.preds.jsonl \
   --model qwen3-4b-grpo=$E/qwen3-4b-grpo-think.preds.jsonl --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq-think.preds.jsonl \
@@ -34,7 +34,7 @@ python eval/compare_report.py --samples $P/samples.jsonl --model sonnet-5.5=$P/p
   --base qwen3-4b --ft qwen3-4b-ft --frontier sonnet-5.5 --oss70 llama-3.3-70b "${NOTES[@]}" --viewer_dir $P --viewer_url $VURL \
   --err27 qwen3.8-27b-ft-int4 --err27_ref qwen3.8-27b-int4 --err27_ref qwen3.8-27b-fp8 \
   --section_models qwen3.8-27b-fp8,qwen3.8-27b-int4,qwen3.8-27b-int4-medium,qwen3.8-27b-ft-int4,qwen3.8-27b-ft-stage2-int4-medium,qwen3-4b-ft,qwen3-4b-grpo,qwen3-4b-ft-stage2,qwen3.5-9b-ft,qwen3.5-9b-ft-stage2,llama-3.3-70b,sonnet-5.5 --out outputs/report/pilot_compare.html
-python eval/append_section.py --report outputs/report/pilot_compare.html --id grpo_dev \
+python eval/append_section.py --skip-missing-models --report outputs/report/pilot_compare.html --id grpo_dev \
   --title "Stage-2 grpo_dev (60 held-out hard docs, doc-level, chunked inference)" --rows $D/grpo_dev.jsonl \
   --model qwen3-4b-ft=$E/sft.grpo_dev.preds.jsonl --model grpo-ckpt10=$E/grpo-mid.grpo_dev.preds.jsonl \
   --model qwen3-4b-grpo=$E/grpo-final.grpo_dev.preds.jsonl --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq.grpo_dev.preds.jsonl \
@@ -42,7 +42,7 @@ python eval/append_section.py --report outputs/report/pilot_compare.html --id gr
   --model qwen3.5-9b-ft=$E/qwen3.5-9b-ft.grpo_dev.preds.jsonl \
   --model qwen3.5-9b-ft-stage2=$E/qwen3.5-9b-ft-stage2.grpo_dev.preds.jsonl \
   $(n27 grpo_dev) --note "lenient scorer; used for checkpoint selection (final adapter chosen by dev slot-F1)"
-python eval/append_section.py --report outputs/report/pilot_compare.html --id test_long \
+python eval/append_section.py --skip-missing-models --report outputs/report/pilot_compare.html --id test_long \
   --title "Held-out test_long (80 realistic long hard docs, he+fa, chunked inference)" --rows $T/test_long.jsonl \
   --model qwen3-4b-ft=$E/sft.test_long.preds.jsonl --model qwen3-4b-grpo=$E/grpo.test_long.preds.jsonl \
   --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq.test_long.preds.jsonl \
@@ -50,7 +50,7 @@ python eval/append_section.py --report outputs/report/pilot_compare.html --id te
   --model qwen3.5-9b-ft=$E/qwen3.5-9b-ft.test_long.preds.jsonl \
   --model qwen3.5-9b-ft-stage2=$E/qwen3.5-9b-ft-stage2.test_long.preds.jsonl $(n27 test_long) \
   --note "never used for training or checkpoint selection; lenient scorer"
-python eval/append_section.py --report outputs/report/pilot_compare.html --id hard_inss \
+python eval/append_section.py --skip-missing-models --report outputs/report/pilot_compare.html --id hard_inss \
   --title "hard_inss dev (39 hard INSS-hosted docs, he+fa, up to 9.6k chars, chunked inference)" --rows data/hard_inss/dev.jsonl \
   --model qwen3-4b-grpo=$E/grpo.hard_inss.preds.jsonl --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq.hard_inss.preds.jsonl \
   --model llama-3.3-70b=data/hard_inss/preds_weak.jsonl \
@@ -105,9 +105,14 @@ for set in pilot grpo_dev test_long hard_inss; do
     --em qwen3.5-9b-ft-stage2 --ref qwen3.5-9b-ft --viewer_url $VURL --viewer_dataset $set
 done
 ins3=qwen3-4b-inss3-stage2-plus
-after=err35_hard_inss
+after=hard_inss
+for anchor in err27_hard_inss err4b_hard_inss err35_hard_inss; do
+  if grep -Fq "<!--/sec:$anchor-->" outputs/report/pilot_compare.html; then after=$anchor; fi
+done
 for subset in verified diagnostic; do
-  preds=$E/$ins3.$subset.preds.jsonl
+  focus=$ins3
+  if [ ! -f "$E/$focus.$subset.preds.jsonl" ]; then focus=qwen3-4b-inss3-base; fi
+  preds=$E/$focus.$subset.preds.jsonl
   [ -f "$preds" ] || continue
   if [ "$subset" = verified ]; then
     title="Hard INSS 3: Error Analysis (22 verified test documents)"
@@ -120,12 +125,14 @@ for subset in verified diagnostic; do
   refs=()
   for ref in qwen3-4b-inss3-base llama-3.3-70b-inss3; do
     ref_preds=$E/$ref.$subset.preds.jsonl
-    if [ -f "$ref_preds" ]; then refs+=(--model "$ref=$ref_preds" --ref "$ref"); fi
+    if [ "$ref" != "$focus" ] && [ -f "$ref_preds" ]; then refs+=(--model "$ref=$ref_preds" --ref "$ref"); fi
   done
   python eval/append_errors.py --report outputs/report/pilot_compare.html --id "$section" --after "$after" \
-    --title "$title" --rows data/hard_inss3_distance_mix/test.jsonl --verification-status "$status" \
-    --model "$ins3=$preds" "${refs[@]}" --em "$ins3" --viewer_url "$VURL" --viewer_dataset "$dataset"
+    --title "$title" --rows data/hard_inss3_distance_mix/test.jsonl --verification-status "$status" --lenient-scores \
+    --model "$focus=$preds" "${refs[@]}" --em "$focus" --viewer_url "$VURL" --viewer_dataset "$dataset"
   after=$section
 done
-python eval/strong_gap.py --report outputs/report/pilot_compare.html --viewer_url $VURL   # 27B errors where Sonnet AND Llama are right
+if [ -f "$E/qwen3.8-27b-int4-medium-think.preds.jsonl" ] && [ -f "$E/qwen3.8-27b-ft-stage2-int4-medium-think.preds.jsonl" ]; then
+  python eval/strong_gap.py --report outputs/report/pilot_compare.html --viewer_url "$VURL"
+fi
 python eval/build_summary.py --report outputs/report/pilot_compare.html   # top summary table (all sets x models) + nav dropdown

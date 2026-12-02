@@ -44,6 +44,8 @@ which records them in `hf_artifacts.json`.
 **Hard INSS 3 reporting:** The default dataset viewer reads both test subsets from the pinned HF split and loads predictions from `outputs/eval/qwen3-4b-inss3-stage2-plus.{verified,diagnostic}.preds.jsonl` when available. `scripts/build_report.sh` adds separate Error Analysis sections after the older Hard INSS analyses. The diagnostic remains explicitly unverified.
 
 **Hard INSS 3 baselines:** Qwen3-4B AWQ without LoRA uses the same held-out splits and local evaluation settings as the adapter. `python eval/predict_inss3_openrouter.py` runs Llama 3.3 70B on the same document chunks via OpenRouter (requires `OPENROUTER_API_KEY`; no local GPU). The viewer and report pick up both baselines from `outputs/eval/`.
+
+**Local report:** `scripts/build_report.sh` can rebuild from available predictions, skipping absent historical runs. Serve `outputs/` locally with `python -m http.server 8112 --bind 127.0.0.1 --directory outputs` and open `http://127.0.0.1:8112/report/pilot_compare.html`.
 | # | Milestone | State |
 |---|---|---|
 | M1 | Stage-2 synthetic generation: 600 he/fa samples (H13–H19 tables, long docs), chunked long-doc inference + dedup merge | ✅ done (this commit) |

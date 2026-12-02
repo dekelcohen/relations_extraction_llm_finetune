@@ -242,6 +242,7 @@ def main():
     ap.add_argument("--err27", action="append", default=[], help="extra model(s) to give a full error-analysis section")
     ap.add_argument("--err27_ref", action="append", default=[], help="base label(s) the --err27 model is compared against")
     ap.add_argument("--section_models", help="comma-separated labels shown in the --err27 section (default all)")
+    ap.add_argument("--skip-missing-models", action="store_true")
     a = ap.parse_args()
 
     samples = read_jsonl(a.samples)
@@ -250,6 +251,16 @@ def main():
         samples = [s for s in samples if s["id"] in keep]
     tiers = json.loads(Path(resolve_path(a.tiers)).read_text()) if a.tiers and data_exists(a.tiers) else {}
     models = dict(m.split("=", 1) for m in a.model)
+    if a.skip_missing_models:
+        missing = [label for label, path in models.items() if not Path(path).is_file()]
+        for label in missing:
+            print(f"skip {label}: {models.pop(label)} not found")
+        if not models:
+            ap.error("no model predictions found")
+        if a.ft not in models:
+            a.ft = None
+        if a.err27:
+            a.err27 = [label for label in a.err27 if label in models]
     notes = dict(n.split("=", 1) for n in a.note)
     NOTES.update(notes)
     labels = list(models)
