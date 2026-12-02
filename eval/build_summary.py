@@ -65,9 +65,15 @@ for label, stem in (
     ("qwen3-4b-ft (s2 self-distill)", "qwen3-4b-inss3-s2-selfdistill"),
     ("Qwen3-4B stage 2 + INSS 3", "qwen3-4b-inss3-stage2-plus"),
     ("llama-3.3-70b", "llama-3.3-70b-inss3"),
+    ("Sonnet 5.5 (Copilot)", "sonnet-5.5-copilot"),
 ):
     MODELS.setdefault(label, {}).update({
         f"INSS 3 {subset}": E / f"{stem}.{subset}.preds.jsonl" for subset in ("verified", "diagnostic")
+    })
+    MODELS["Sonnet 5.5 (Copilot)"]["hard_inss"] = E / "sonnet-5.5-copilot.hard_inss.preds.jsonl"
+    MODELS["qwen3.8-27b-ft s2 (medium)"].update({
+        f"INSS 3 {subset}": E / f"qwen3.8-27b-ft-stage2-int4-medium.inss3-{subset}.preds.jsonl"
+        for subset in ("verified", "diagnostic")
     })
 for s in ("pilot", "grpo_dev", "test_long", "hard_inss"):
     suffix = "-think.preds.jsonl" if s == "pilot" else f".{s}.preds.jsonl"

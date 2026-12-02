@@ -3,6 +3,8 @@
   "eval_rows": "data/hard_inss3_distance_mix/test.jsonl",
   "verification_status": "verified",
   "preds": {
+    "Sonnet 5.5 (Copilot)": "outputs/eval/sonnet-5.5-copilot.verified.preds.jsonl",
+    "Qwen3.8-27B-ft s2 (medium)": "outputs/eval/qwen3.8-27b-ft-stage2-int4-medium.inss3-verified.preds.jsonl",
     "Qwen3-4B base": "outputs/eval/qwen3-4b-inss3-base.verified.preds.jsonl",
     "qwen3-4b-ft (s2 self-distill)": "outputs/eval/qwen3-4b-inss3-s2-selfdistill.verified.preds.jsonl",
     "llama-3.3-70b-openrouter": "outputs/eval/llama-3.3-70b-inss3.verified.preds.jsonl",

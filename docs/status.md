@@ -53,6 +53,8 @@ The original Qwen3-4B self-distilled stage-2 adapter (`Shani123/re-qwen3-4b-sft-
 
 **Local report:** `scripts/build_report.sh` can rebuild from available predictions, skipping absent historical runs. Serve `outputs/` locally with `python -m http.server 8112 --bind 127.0.0.1 --directory outputs` and open `http://127.0.0.1:8112/report/pilot_compare.html`.
 
+**Additional INSS baselines:** `python eval/predict_inss_sonnet.py` runs Copilot Claude Sonnet 5.5 on the original Hard INSS and both INSS 3 holdouts, reusing completed results. The historical Qwen3.8-27B stage-2 adapter at medium reasoning is evaluated on the two INSS 3 holdouts. The report keeps verified and unverified diagnostic scores separate.
+
 The report summary prefers metrics and predictions in `outputs/eval/`. When the historical 27B predictions are unavailable on a checkout, it displays the documented lenient scores from `eval/historical_slot_f1.json` with a dagger. Those archived scores do not provide per-document predictions or error analysis.
 | # | Milestone | State |
 |---|---|---|

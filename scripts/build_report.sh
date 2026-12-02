@@ -53,10 +53,11 @@ python eval/append_section.py --skip-missing-models --report outputs/report/pilo
 python eval/append_section.py --skip-missing-models --report outputs/report/pilot_compare.html --id hard_inss \
   --title "hard_inss dev (39 hard INSS-hosted docs, he+fa, up to 9.6k chars, chunked inference)" --rows data/hard_inss/dev.jsonl \
   --model qwen3-4b-grpo=$E/grpo.hard_inss.preds.jsonl --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq.hard_inss.preds.jsonl \
+  --model "Sonnet 5.5 (Copilot)=$E/sonnet-5.5-copilot.hard_inss.preds.jsonl" \
   --model llama-3.3-70b=data/hard_inss/preds_weak.jsonl \
   --model qwen3.5-9b-ft=$E/qwen3.5-9b-ft.hard_inss.preds.jsonl \
   --model qwen3.5-9b-ft-stage2=$E/qwen3.5-9b-ft-stage2.hard_inss.preds.jsonl $(n27 hard_inss) \
-  --note "never used for training; lenient scorer; 4B-ft-s1/Sonnet not run on this set"
+  --note "never used for training; lenient scorer; 4B-ft-s1 not run on this set"
 # 27B-ft-stage-1 (= qwen3.8-27b-ft-int4) error analysis for grpo_dev and test_long (pilot's is inside the main Error analysis)
 ea() { # id title rows ft_label grpo_label strong_weak_dir viewer_dataset
   python eval/append_errors.py --report outputs/report/pilot_compare.html --id err27_$1 --title "Error analysis: 27B-ft-stage-1 (qwen3.8-27b-ft-int4) on $2" --rows $3 \
@@ -125,12 +126,17 @@ for subset in verified diagnostic; do
   fi
   section=err4b_inss3_$subset
   refs=()
-  for ref in qwen3-4b-inss3-base qwen3-4b-inss3-s2-selfdistill llama-3.3-70b-inss3; do
+  for ref in qwen3-4b-inss3-base qwen3-4b-inss3-s2-selfdistill llama-3.3-70b-inss3 sonnet-5.5-copilot; do
     ref_preds=$E/$ref.$subset.preds.jsonl
     ref_label=$ref
     if [ "$ref" = qwen3-4b-inss3-base ]; then ref_label="Qwen3-4B base"; fi
+    if [ "$ref" = sonnet-5.5-copilot ]; then ref_label="Sonnet 5.5 (Copilot)"; fi
     if [ "$ref" != "$focus" ] && [ -f "$ref_preds" ]; then refs+=(--model "$ref_label=$ref_preds" --ref "$ref_label"); fi
   done
+  ref_preds=$E/qwen3.8-27b-ft-stage2-int4-medium.inss3-$subset.preds.jsonl
+  if [ -f "$ref_preds" ]; then
+    refs+=(--model "Qwen3.8-27B-ft s2 (medium)=$ref_preds" --ref "Qwen3.8-27B-ft s2 (medium)")
+  fi
   python eval/append_errors.py --report outputs/report/pilot_compare.html --id "$section" --after "$after" \
     --title "$title" --rows data/hard_inss3_distance_mix/test.jsonl --verification-status "$status" --lenient-scores \
     --model "$focus_label=$preds" "${refs[@]}" --em "$focus_label" --viewer_url "$VURL" --viewer_dataset "$dataset"

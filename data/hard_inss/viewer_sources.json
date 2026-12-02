@@ -1,5 +1,6 @@
 {
  "preds": {
+  "Sonnet 5.5 (Copilot)": "outputs/eval/sonnet-5.5-copilot.hard_inss.preds.jsonl",
   "llama-3.3-70b": "data/hard_inss/preds_weak.jsonl",
   "qwen3-4b-grpo": "outputs/eval/grpo.hard_inss.preds.jsonl",
   "qwen3-4b-ft-stage2": "outputs/eval/qwen3-4b-ft-stage2-awq.hard_inss.preds.jsonl",
