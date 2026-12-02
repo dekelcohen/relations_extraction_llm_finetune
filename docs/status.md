@@ -49,6 +49,8 @@ Llama 3.3 70B OpenRouter completed both Hard INSS 3 holdouts: slot-F1 **0.8381**
 
 The original Qwen3-4B self-distilled stage-2 adapter (`Shani123/re-qwen3-4b-sft-cot-stage2`) is a separate baseline on the same two holdouts. Its scores distinguish the effect of the new INSS training rows from the gain over the base model.
 
+**Hard INSS 3 run complete:** The new 1,055-row adapter trained for 132 steps from stage 1 and is stored privately at `Shani123/re-qwen3-4b-inss3-stage2-plus`. Verified / unverified-diagnostic slot-F1: base 0.6499 / 0.6683; original stage 2 0.7117 / 0.7821; stage 2 + INSS 3 **0.7652 / 0.8029**. The increase over original stage 2 is +0.0535 / +0.0208 on these small holdouts. All three produced valid JSON throughout. Both run containers were stopped and GPU 0 / GPU 2 memory was released. Predictions and metrics are tracked in `outputs/eval/`; the generated snapshot is [pilot_compare.html](../outputs/report/pilot_compare.html).
+
 **Local report:** `scripts/build_report.sh` can rebuild from available predictions, skipping absent historical runs. Serve `outputs/` locally with `python -m http.server 8112 --bind 127.0.0.1 --directory outputs` and open `http://127.0.0.1:8112/report/pilot_compare.html`.
 
 The report summary prefers metrics and predictions in `outputs/eval/`. When the historical 27B predictions are unavailable on a checkout, it displays the documented lenient scores from `eval/historical_slot_f1.json` with a dagger. Those archived scores do not provide per-document predictions or error analysis.
