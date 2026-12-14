@@ -90,8 +90,11 @@ used to label either run. Rebuild the lists with pinned local `data\hard_inss3\e
 `*.verified.preds.jsonl` or `*.inss3-verified.preds.jsonl` paths in
 `data\hard_inss3_verified_test\viewer_sources.json`.
 A cached `distilroberta-base` CPU smoke tested training, calibration
-and verdict export on 32 rows per split; this is a plumbing check, not a Persian benchmark. Qwen GPU
-verification and the multilingual encoder comparison remain open.
+and verdict export on 32 rows per split. An end-to-end rerun with the same encoder and 32 calibration
+rows completed on both full INSS 3 candidate lists. The dev scores did not meet the 90% acceptance
+target, so acceptance stayed disabled. Coverage (reject or accept among resolved claims) was 18.6%
+for Llama and 19.6% for Qwen; accepted-only slot F1 was zero on both. This tests report plumbing,
+not Persian model quality. Qwen GPU verification and the multilingual encoder comparison remain open.
 
 Generated files remain Git-ignored. After exact source and artifact clearance, register a `verification`
 group in `hf_datasets.json` for the approved private dataset. Allowlist only Phase 1/2 split files and
