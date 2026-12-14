@@ -20,7 +20,8 @@ SOURCES = ("data/synth_hefa/samples_fa.jsonl", "data/synth_hefa/samples_he.jsonl
            "data/stage_2_RL_GRPO/grpo_train.jsonl")
 EXCLUSIONS = ("data/pilot/samples_corrected.jsonl", "data/stage_2_RL_GRPO/grpo_dev.jsonl",
               "data/test_long/test_long.jsonl")
-OPTIONAL_EXCLUSIONS = ("data/hard_inss/dev.jsonl", "data/hard_inss3/eval.jsonl")
+OPTIONAL_EXCLUSIONS = ("data/hard_inss/dev.jsonl", "data/hard_inss3/eval.jsonl",
+                       "data/hard_inss3_distance_mix/test.jsonl")
 UNSAFE_FAMILIES = {"pilot", "test_long", "hard_inss", "hard_inss3", "raw"}
 _normalized_text = lru_cache(maxsize=32)(norm)
 
@@ -614,7 +615,7 @@ def freeze(source: str, predictions: str, model: str, out: Path) -> dict:
         counts[state] += 1
         counts["valid_empty"] += not candidates and state.startswith("valid")
         gold_covered.update(r["kind"] for r in gold if _predicted_gold(r, candidates))
-        rows.extend(r | {"split": "heldout", "extractor": model} for r in candidates)
+        rows.extend(r | {"split": "heldout", "family": doc.family, "extractor": model} for r in candidates)
     out.parent.mkdir(parents=True, exist_ok=True)
     _write(out, rows)
     report = _summary(rows) | {"extractor": model, "source": source, "predictions": predictions,

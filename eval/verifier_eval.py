@@ -33,9 +33,13 @@ def make_scorer(args):
 
 
 def run(args, scorer=None) -> dict:
-    """Score dev, fit calibration, score test, evaluate; write outputs to args.out.
-    Args: args namespace (dev,test,out,objective,min_precision,backend...); scorer optional injected callable (tests).
-    Returns report dict."""
+    """Fit calibration on dev, score test, and write reports and candidate verdicts.
+    For a complete frozen test run, optionally reconstruct and score filtered records.
+
+    Args:
+        args: CLI namespace with split paths, model options, and target thresholds.
+        scorer: Optional callable returning one score per candidate.
+    """
     dev, test = vm.read_rows(args.dev), vm.read_rows(args.test)
     dev_docs = {r.get("family") or r.get("document_id") or r["id"] for r in dev}
     test_docs = {r.get("family") or r.get("document_id") or r["id"] for r in test}

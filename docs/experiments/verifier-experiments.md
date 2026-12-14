@@ -83,9 +83,15 @@ checked quotas, labels, evidence offsets, split isolation and 59 same-type role 
 The available 4B extraction cache overlaps only held-out documents; it did not contribute training rows.
 Frozen Llama runs contain 3,198 GRPO dev and 2,482 pilot candidates, of which 135 and 671 respectively
 have unresolved GT. Keep them out of binary accuracy; full extraction scoring still includes their documents.
+The same 22 verified Persian Hard INSS 3 documents also have fixed Llama-3.3-70B and Qwen3.8-27B
+candidate lists (1,120 and 1,202 claims). Their grounded relation recall ceilings are 72.0% and 73.7%
+under this verifier's matching policy, before any filtering. The unverified distance-only slice is not
+used to label either run. Rebuild the lists with pinned local `data\hard_inss3\eval.jsonl` and the
+`*.verified.preds.jsonl` or `*.inss3-verified.preds.jsonl` paths in
+`data\hard_inss3_verified_test\viewer_sources.json`.
 A cached `distilroberta-base` CPU smoke tested training, calibration
 and verdict export on 32 rows per split; this is a plumbing check, not a Persian benchmark. Qwen GPU
-verification, Qwen3.8-27B candidate evaluation and the multilingual encoder comparison remain open.
+verification and the multilingual encoder comparison remain open.
 
 Generated files remain Git-ignored. After exact source and artifact clearance, register a `verification`
 group in `hf_datasets.json` for the approved private dataset. Allowlist only Phase 1/2 split files and
