@@ -75,6 +75,84 @@ Upstream records without a usable entity have no claims to accept. They still co
 
 </details>
 
+## GPU agent handoff: fine-tune next
+
+**Ready:** Private HF data is published and pinned; frozen candidates can be rebuilt from cached
+extractor outputs. **Not run:** Qwen 4-bit training or GPU scoring. Use an authorized CUDA host
+with BF16 support (A100-class preferred) and the existing compatible Unsloth/PyTorch environment.
+Run from the repo root. Authenticate to HF with a read credential; never put tokens in commands or logs.
+No upstream model calls are needed.
+
+<details>
+<summary>Linux CUDA commands and completion checks</summary>
+
+Verify CUDA/BF16, restore only the pinned verification group, and regenerate chat SFT files locally:
+
+```bash
+nvidia-smi
+python -c 'import torch; assert torch.cuda.is_available() and torch.cuda.is_bf16_supported()'
+python train/hf_data.py restore verification
+V=data/verification
+python eval/verifier_eval.py export-sft --train "$V/phase2_train.jsonl" --out "$V/sft_train.jsonl" --with-reason
+python eval/verifier_eval.py export-sft --train "$V/phase1_dev.jsonl" --out "$V/sft_val.jsonl" --with-reason
+```
+
+Train a fresh verifier-only adapter. Smoke three longest examples first; skip validation for this
+VRAM check. Full run uses the explicit 2,400-row dev split and leaves Phase 1 test untouched.
+
+```bash
+BASE=unsloth/Qwen3-4B-unsloth-bnb-4bit
+python train/sft_unsloth.py --model "$BASE" --load_in_4bit --max_len 8192 \
+  --train "$V/sft_train.jsonl" --out outputs/verifier-sft-smoke \
+  --r 16 --lr 2e-4 --bs 1 --ga 1 --val_frac 0 --max_steps 3 --longest_first 3
+python train/sft_unsloth.py --model "$BASE" --load_in_4bit --max_len 8192 \
+  --train "$V/sft_train.jsonl" --val "$V/sft_val.jsonl" --out outputs/verifier-sft \
+  --r 16 --lr 2e-4 --bs 1 --ga 16 --epochs 2
+```
+
+Before full training, confirm finite smoke loss, a saved adapter, and enough VRAM headroom.
+After training, fetch only the two managed GT inputs that are missing locally; keep their resolved
+revisions or SHA-256 digests with the run. Freeze the same 22 verified holdouts for both extractors.
+
+```bash
+RE_DATA_SOURCE=hf python - <<'PY'
+from pathlib import Path
+from shutil import copyfile
+from train.hf_data import resolve_path
+
+for dst in map(Path, ("data/stage_2_RL_GRPO/grpo_dev.jsonl", "data/hard_inss3/eval.jsonl")):
+    if not dst.is_file():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(resolve_path(dst), dst)
+PY
+python -m re_synth.verification freeze --source data/stage_2_RL_GRPO/grpo_dev.jsonl \
+  --predictions data/stage_2_RL_GRPO/preds_weak.jsonl --model llama-3.3-70b \
+  --out "$V/frozen_llama_grpo_dev.jsonl"
+python -m re_synth.verification freeze --source data/hard_inss3/eval.jsonl \
+  --predictions outputs/eval/llama-3.3-70b-inss3.verified.preds.jsonl --model llama-3.3-70b \
+  --out "$V/frozen_llama_inss3.jsonl"
+python -m re_synth.verification freeze --source data/hard_inss3/eval.jsonl \
+  --predictions outputs/eval/qwen3.8-27b-ft-stage2-int4-medium.inss3-verified.preds.jsonl \
+  --model qwen3.8-27b-ft-stage2-int4-medium --out "$V/frozen_qwen27b_inss3.jsonl"
+
+for extractor in llama qwen27b; do
+  for arm in base qlora; do
+    adapter=()
+    if [ "$arm" = qlora ]; then adapter=(--adapter outputs/verifier-sft); fi
+    python eval/verifier_eval.py run --backend qwen --model Qwen/Qwen3-4B "${adapter[@]}" \
+      --dev "$V/frozen_llama_grpo_dev.jsonl" --test "$V/frozen_${extractor}_inss3.jsonl" \
+      --end-to-end --out "outputs/verifier-${arm}-${extractor}"
+  done
+done
+```
+
+Keep accept-all, base, and fine-tuned results paired. Record training peak VRAM, checkpoint identity,
+seed, loss, run duration, and evaluator latency, calibrated coverage, and slot/record P/R/F1. If
+dev disables acceptance, report it; don't tune on the 22 test documents. Run optional `--with-reason`
+separately from latency comparison. Keep adapters, scored claims, and logs on the authorized host.
+
+</details>
+
 ## Release boundary
 
 Local pilot: 2,400 rows per Phase 1 split and 2,400 Phase 2 training rows, all exactly 75% Persian.
@@ -96,9 +174,8 @@ target, so acceptance stayed disabled. Coverage (reject or accept among resolved
 for Llama and 19.6% for Qwen; accepted-only slot F1 was zero on both. This tests report plumbing,
 not Persian model quality. Qwen GPU verification and the multilingual encoder comparison remain open.
 
-Generated files remain Git-ignored. After exact source and artifact clearance, register a `verification`
-group in `hf_datasets.json` for the approved private dataset. Allowlist only Phase 1/2 split files and
-`manifest.json`, link the card in `data\verification\README.md`, and run
-`python train/hf_data.py push verification --dry_run` before uploading and pinning the resulting revision.
-Do not upload uncleared corpus text, provider logs, tokens, or the frozen extraction files. AWS login
-refreshes credentials only; it is not permission to send corpus data to Bedrock.
+Generated files remain Git-ignored. The four approved splits, manifest and card are published privately
+at [Shani123/re-verification-hefa](https://huggingface.co/datasets/Shani123/re-verification-hefa).
+Use `python train/hf_data.py pull verification` to fetch the revision pinned in `hf_datasets.json`.
+On HF, select `phase1` for train/validation/test and `phase2` for hard training; reuse Phase 1
+validation and test for both. Do not upload frozen extraction files, SFT exports, or provider logs.

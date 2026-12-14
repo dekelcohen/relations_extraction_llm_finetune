@@ -55,6 +55,17 @@
     "samples_fa.jsonl"
    ]
   },
+  "verification": {
+   "repo": "Shani123/re-verification-hefa",
+   "revision": "5cd76268fd057eedb66a411f492a96c7f4e3841b",
+   "files": [
+    "phase1_train.jsonl",
+    "phase1_dev.jsonl",
+    "phase1_test.jsonl",
+    "phase2_train.jsonl",
+    "manifest.json"
+   ]
+  },
   "hard_inss": {
    "repo": "Shani123/re-inss-hard",
    "path_in_repo": "hard_inss2",
@@ -124,6 +135,7 @@
   }
  },
  "cards": {
-  "Shani123/re-inss-hard": "data/hard_inss3/HF_CARD.md"
+  "Shani123/re-inss-hard": "data/hard_inss3/HF_CARD.md",
+  "Shani123/re-verification-hefa": "data/verification/README.md"
  }
 }
