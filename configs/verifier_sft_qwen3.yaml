@@ -1,0 +1,42 @@
+# QLoRA SFT for the verifier (answer "true"/"false"[+ "\nReason: ..."]). Data: `python eval/verifier_eval.py export-sft`.
+# Tested 4-bit path (preferred): train/sft_unsloth.py (has --load_in_4bit; needs envs/requirements-unsloth.txt):
+#   python train/sft_unsloth.py --model unsloth/Qwen3-4B --load_in_4bit --train data/verification/sft_train.jsonl \
+#       --val data/verification/sft_val.jsonl --out outputs/verifier-sft --r 16 --lr 2e-4 --bs 1 --ga 16
+# This yaml is for train/sft.py (bf16 LoRA, NOT 4-bit: ModelConfig 4-bit flag is not wired there):
+#   python train/sft.py --config configs/verifier_sft_qwen3.yaml
+# Both emit a PEFT adapter; pass it to eval/verifier_eval.py --adapter (base Qwen/Qwen3-4B).
+model_name_or_path: Qwen/Qwen3-4B
+dtype: bfloat16
+attn_implementation: sdpa
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules: all-linear
+
+train_files: data/verification/sft_train.jsonl
+eval_files: data/verification/sft_val.jsonl
+enable_thinking: false
+
+output_dir: outputs/verifier-sft
+num_train_epochs: 2
+learning_rate: 2.0e-4
+lr_scheduler_type: cosine
+warmup_steps: 0.03
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 16
+per_device_eval_batch_size: 1
+max_length: 8192
+completion_only_loss: true
+packing: false
+gradient_checkpointing: true
+gradient_checkpointing_kwargs: {use_reentrant: false}
+bf16: true
+logging_steps: 5
+eval_strategy: steps
+eval_steps: 100
+save_strategy: steps
+save_steps: 200
+save_total_limit: 2
+report_to: []
+seed: 42

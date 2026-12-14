@@ -7,6 +7,7 @@ Fine-tune an open LLM (default: Qwen3-8B + LoRA) as a **generic, prompt-driven e
 - [Plan: synthetic dataset + fine-tuning](docs/plans/synth_dataset_and_finetune.md): pipeline, public data, distractor generation, adversarial mining (Llama-3.3-70B vs frontier), SFT → GRPO, frameworks (TRL/Unsloth/vLLM/verl), evaluation, milestones.
 - [Research tools](docs/research_tools/README.md): `paper_research.js` (arXiv/S2 helper).
 - [Status](docs/status.md): where things stand, the pilot-testset manual-review checklist, and the plan for making the testset harder.
+- [Verifier experiments](docs/experiments/verifier-experiments.md): binary entity and slot verification, Persian-first dataset, and 4-bit/encoder baselines.
 
 ## Repo layout
 | Path | What |

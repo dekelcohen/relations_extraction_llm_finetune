@@ -228,6 +228,9 @@ data/*
 !data/synth_hefa/
 !data/stage_2_RL_GRPO/
 !data/test_long/
+!data/verification/
+data/verification/*
+!data/verification/README.md
 node_modules/
 
 # machine-specific docker settings
