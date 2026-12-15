@@ -23,6 +23,12 @@ from re_synth.score import aggregate  # noqa: E402
 
 E = ROOT / "outputs" / "eval"
 ARCHIVE = Path(__file__).with_name("historical_slot_f1.json")
+VERIFIER_RESULTS = Path(__file__).with_name("verifier_llama_summary.json")
+VERIFIER_DATASET = "https://huggingface.co/datasets/Shani123/re-verification-hefa"
+VERIFIER_ARMS = {
+    "no_verifier": "Llama-3.3-70B (OpenRouter, matched baseline)",
+    "verifier": "Llama-3.3-70B + Qwen3-4B verifier",
+}
 
 # label -> {set: preds path}. pilot uses the "-think" naming; grpo_dev/test_long/hard_inss use ".<set>.".
 MODELS = {
@@ -60,6 +66,7 @@ MODELS = {
                    "test_long": ROOT / "data/test_long/preds_strong.jsonl",
                    "hard_inss": E / "sonnet-5.5-copilot.hard_inss.preds.jsonl"},
     "GLM-5.3 (OpenRouter)": {s: E / f"glm-5.3.{s}.preds.jsonl" for s in ("test_long", "hard_inss")},
+    "Qwen4-35B-A3B (OpenRouter)": {"pilot": E / "qwen4-35b-a3b.pilot.preds.jsonl"},
 }
 METRIC_MODEL_IDS = {"GLM-5.3 (OpenRouter)": "z-ai/glm-5.3"}
 SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
@@ -165,6 +172,29 @@ def training_runs_table() -> str:
         f"<table class=small><tr>{thead}</tr>{tbody}</table>")
 
 
+def verifier_comparison(table: dict, path: Path = VERIFIER_RESULTS) -> str:
+    if not path.is_file():
+        return ""
+    arms = json.loads(path.read_text(encoding="utf-8"))["end_to_end"]
+    before, after = (arms[key] for key in VERIFIER_ARMS)
+    if before["n"] != after["n"]:
+        raise ValueError("Verifier comparison must use the same held-out documents")
+    rows = []
+    for key, label in VERIFIER_ARMS.items():
+        arm = arms[key]
+        table[label] = dict.fromkeys(SETS) | {"INSS 3 verified": arm["slot_f1"]}
+        cells = "".join(f"<td>{arm[metric]:.4f}</td>" for metric in ("slot_p", "slot_r", "slot_f1"))
+        rows.append(f"<tr><td>{html.escape(label)}</td>{cells}</tr>")
+    return (
+        "<h2 id='verifier-eval'>Verifier evaluation</h2>"
+        f"<p>Same {before['n']} verified INSS 3 documents and frozen OpenRouter Llama candidates in both arms. "
+        "The verifier keeps accepted claims only; rejects and abstentions are dropped. "
+        f"Slot-F1 change: {after['slot_f1'] - before['slot_f1']:+.4f}.</p>"
+        "<table><tr><th>Model</th><th>Slot precision</th><th>Slot recall</th><th>Slot F1</th></tr>"
+        + "".join(rows) + "</table>"
+    )
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", default=str(ROOT / "outputs/report/pilot_compare.html"))
@@ -199,6 +229,7 @@ def main():
                 row[s] = value
                 archived_cells.add((label, s))
         table[label] = row
+    verifier = verifier_comparison(table)
 
     def fmt(v):
         return f"{v:.3f}" if v is not None else "&ndash;"
@@ -232,6 +263,8 @@ def main():
                    ("hard_inss", "hard_inss"), ("err27_hard_inss", "hard_inss errors (27B-ft-s1)"),
                    ("err4b_hard_inss", "hard_inss errors (4B-ft-s2)"), ("err35_hard_inss", "hard_inss errors (9B s2 vs s1)"),
                    ("gap27", "Strong-gap (27B wrong, Sonnet+Llama right)")]
+    if verifier:
+        nav_targets.insert(1, ("verifier-eval", "Verifier evaluation"))
     h = a.report if isinstance(a.report, str) else str(a.report)
     doc = Path(h).read_text(encoding="utf-8")
     new_inss = [("err4b_inss3_verified", "Hard INSS 3: verified errors"),
@@ -242,10 +275,11 @@ def main():
            + "</select></label></nav>")
     if Path(a.report).with_name("inss_synth_comparison.html").is_file():
         nav += '<p><a href="inss_synth_comparison.html">Hard INSS generation comparison: Qwen 27B vs Llama 70B</a></p>'
+    nav += f'<p><a href="{VERIFIER_DATASET}">Verifier datasets (HF login required)</a></p>'
     train_runs = training_runs_table()
 
     doc = re.sub(r"<!--sec:top-summary-->.*?<!--/sec:top-summary-->", "", doc, flags=re.S)
-    block = f"<!--sec:top-summary-->{nav}{summary}{train_runs}<!--/sec:top-summary-->"
+    block = f"<!--sec:top-summary-->{nav}{summary}{verifier}{train_runs}<!--/sec:top-summary-->"
     m = re.search(r"</h1>", doc)
     doc = doc[:m.end()] + block + doc[m.end():] if m else block + doc
     if "td.best{" not in doc:

@@ -1,0 +1,23 @@
+{
+  "extractor": "meta-llama/llama-3.3-70b-instruct",
+  "verifier": "Qwen3-4B 4-bit QLoRA",
+  "dataset": "INSS 3 verified",
+  "n_candidates": 1120,
+  "n_accepted": 837,
+  "end_to_end": {
+    "no_verifier": {
+      "n": 22,
+      "slot_p": 0.8326,
+      "slot_r": 0.8438,
+      "slot_f1": 0.8381,
+      "rec_f1": 0.8564
+    },
+    "verifier": {
+      "n": 22,
+      "slot_p": 0.9011,
+      "slot_r": 0.6205,
+      "slot_f1": 0.7350,
+      "rec_f1": 0.8684
+    }
+  }
+}
