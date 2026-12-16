@@ -267,6 +267,8 @@ def main():
         nav_targets.insert(1, ("verifier-eval", "Verifier evaluation"))
     h = a.report if isinstance(a.report, str) else str(a.report)
     doc = Path(h).read_text(encoding="utf-8")
+    if "<!--sec:err_qwen4_pilot-->" in doc:
+        nav_targets.insert(1, ("err_qwen4_pilot", "Pilot errors (Qwen4-35B)"))
     new_inss = [("err4b_inss3_verified", "Hard INSS 3: verified errors"),
                 ("err4b_inss3_diagnostic", "Hard INSS 3: diagnostic errors (unverified)")]
     nav_targets[-1:-1] = [(key, title) for key, title in new_inss if f"<!--sec:{key}-->" in doc]

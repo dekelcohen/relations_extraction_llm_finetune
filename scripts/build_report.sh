@@ -32,6 +32,8 @@ NOTES=(--note "$SONNET=historical OpenRouter runs on pilot, grpo_dev and test_lo
 NOTES+=(--note "qwen3.5-9b-ft=unsloth/Qwen3.5-9B + stage-1 QLoRA adapter (4-bit HF backend, thinking, max 5120 tokens)"
   --note "qwen3.5-9b-ft-stage2=stage-1 adapter continued on data/sft_stage2/train_selfdistill.jsonl (4-bit HF backend, thinking, max 5120 tokens)")
 python eval/compare_report.py --skip-missing-models --samples $P/samples.jsonl --model "$SONNET=$P/preds_strong.jsonl" --model llama-3.3-70b=$P/preds_weak.jsonl \
+  --model "Qwen4-35B-A3B (OpenRouter)=$E/qwen4-35b-a3b.pilot.preds.jsonl" \
+  --note "Qwen4-35B-A3B (OpenRouter)=qwen/qwen4-35b-a3b via OpenRouter, T=0, 298 matched pilot samples" \
   --model qwen3-4b=$E/qwen3-4b-think.preds.jsonl --model qwen3-4b-ft=$E/qwen3-4b-ft-think.preds.jsonl \
   --model qwen3-4b-nothink=$E/qwen3-4b-nothink.preds.jsonl --model qwen3-4b-ft-nothink=$E/qwen3-4b-ft-nothink.preds.jsonl \
   --model qwen3-4b-grpo=$E/qwen3-4b-grpo-think.preds.jsonl --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq-think.preds.jsonl \
@@ -123,4 +125,10 @@ fi
 if [ -f eval/inss_synth_comparison.json ]; then
   python scripts/build_inss_synth_report.py
 fi
+python eval/append_errors.py --report outputs/report/pilot_compare.html --id err_qwen4_pilot \
+  --title "Error analysis: Qwen4-35B-A3B (OpenRouter) on pilot" --rows "$P/export/pilot_all.jsonl" \
+  --model "Qwen4-35B-A3B (OpenRouter)=$E/qwen4-35b-a3b.pilot.preds.jsonl" \
+  --model "llama-3.3-70b=$P/preds_weak.jsonl" --model "$SONNET=$P/preds_strong.jsonl" \
+  --em "Qwen4-35B-A3B (OpenRouter)" --ref llama-3.3-70b --ref "$SONNET" \
+  --audit_set pilot --lenient-scores --viewer_url "$VURL" --viewer_dataset pilot
 python eval/build_summary.py --report outputs/report/pilot_compare.html   # top summary table (all sets x models) + nav dropdown

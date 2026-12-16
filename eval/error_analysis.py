@@ -258,7 +258,7 @@ def render_model_errors(labels, errors, em, refs, link, hc_desc, audit=None, tit
         reg = [e for e in errors[em] if not cov(e, ref)]
         fixed = [e for e in errors[ref] if not cov(e, em)]
         h += (f"<h3>Where {esc(em)} loses vs {esc(ref)}</h3><p>{len(reg)} slot errors are new (slot correct in {esc(ref)}); "
-              f"{len(fixed)} {esc(ref)} errors are fixed by the fine-tune.</p><table><tr><th>root cause</th><th>new errors</th>"
+              f"{len(fixed)} {esc(ref)} errors are fixed by {esc(em)}.</p><table><tr><th>root cause</th><th>new errors</th>"
               f"<th>fixed</th><th>net</th></tr>")
         for r in ROOTS:
             a_, b_ = sum(1 for e in reg if e["root"] == r), sum(1 for e in fixed if e["root"] == r)
