@@ -2,7 +2,7 @@
 
 For new training and evaluation, use [`inss_hard_3_verified`](../inss_hard_3_verified/README.md), not these unverified distance rejects. This pinned mix remains available for reproducing historical runs.
 
-Opt-in variant on private Hugging Face: [`Shani123/re-inss-hard`, config `hard_inss3_distance_mix`](https://huggingface.co/datasets/Shani123/re-inss-hard/viewer/hard_inss3_distance_mix). **61 train rows: 45 verified + 16 distance-only rejects.** Its test split has the original 22 verified documents as the primary benchmark plus 15 distance-only rejects as a separately scored diagnostic.
+Historical holdout variant: [`Shani123/re-inss-hard`, config `hard_inss3_distance_mix`](https://huggingface.co/datasets/Shani123/re-inss-hard/viewer/hard_inss3_distance_mix). The holdout documents are synthetic and the original INSS source articles are publicly available. Hugging Face downloads require repository access. **61 train rows: 45 verified + 16 distance-only rejects.** Its test split has the original 22 verified documents as the primary benchmark plus 15 distance-only rejects as a separately scored diagnostic.
 
 Every row carries `meta.verification_status` (`verified` or `distance_only_reject`), `meta.source_id`, `meta.source_attempt` (null for verified rows), and `meta.rejection_reasons` (empty for verified rows). Rejected labels were not blind-judged. A verified row and one rejected row may share a training source ID, but have distinct row IDs and must stay in the same split.
 

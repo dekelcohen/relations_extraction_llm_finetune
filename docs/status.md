@@ -41,6 +41,8 @@ which records them in `hf_artifacts.json`.
 
 **Hard INSS 3 distance repair (2026-12-16):** All 31 insertion-only edits passed programmatic checks and novelty. GPT-6.2 Sol accepted 30 at slot-F1 ≥ 0.90 (16 train, 14 diagnostic); one diagnostic edit scored 0.896 and was excluded. Use [`inss_hard_3_verified`](../data/inss_hard_3_verified/README.md) for new runs: 61 train, 36 test. The historical pins and 22-row benchmark are unchanged.
 
+**INSS source access:** Original INSS articles are publicly available; the Hugging Face mirrors still require repository access.
+
 **Qwen3-4B stage 2:** Train one adapter on `stage2_plus_inss3.train.jsonl` (1,055 rows: all 994 legacy stage-2 rows, including 65 old INSS rows, + 45 new verified + 16 new marked rejects), initialized from the stage-1 adapter. `python scripts/prepare_hard_inss3_sft.py --out <dir>` prepares the input and the separate 15-row diagnostic, preserving the old reasoning traces and leaving reasoning empty for the new rows. Report results on the 22 verified test documents and 15 marked rejects separately.
 
 **Hard INSS 3 reporting:** The default dataset viewer reads both test subsets from the pinned HF split and loads predictions from `outputs/eval/qwen3-4b-inss3-stage2-plus.{verified,diagnostic}.preds.jsonl` when available. `scripts/build_report.sh` adds separate Error Analysis sections after the older Hard INSS analyses. The diagnostic remains explicitly unverified.

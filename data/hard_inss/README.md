@@ -23,8 +23,8 @@ passing (harder, richer coref/negation, 1 "fictional" artifact). GPT Terra: 7/10
 Terra 2 flaws (fictional-word leak, one trivial sample). → Sonnet used for the bulk. The Terra batch is kept in `*_terra.jsonl` only.
 
 **Files:** `train.jsonl`, `dev.jsonl`, `meta.jsonl` (source URL, src chunk, tags, feature notes, blind F1, generator), `cand_*`/`verified_*`
-(raw candidates + QC). Source articles (copyrighted, ~270 KB) are NOT in git: `data/raw/inss/` is git-ignored and pushed to private
-HF dataset `Shani123/re-inss-raw`. Samples embed ≤2.5k-char chunks of the host prose.
+(raw candidates + QC). Source articles are publicly available from INSS and are not tracked in Git. The HF mirror
+(`Shani123/re-inss-raw`) requires repository access. Samples embed ≤2.5k-char chunks of the host prose.
 Source URLs: see `url` in `meta.jsonl` (inss.org.il/he/publication/<slug>/).
 
 ## Round 2 (stage-2 SFT)
@@ -32,7 +32,7 @@ Now 186 verified samples (he 97 / fa 89), `train.jsonl` 147 / `dev.jsonl` 39 (he
 
 ## Resume generation on another machine
 
-From the repo root, with access to the private HF dataset and an authenticated Copilot CLI:
+From the repo root, with access to the HF mirror and an authenticated Copilot CLI:
 
 ```bash
 git pull --ff-only
@@ -49,4 +49,4 @@ Do not run the round-1 `export` on the new tag alone: it replaces the existing t
 files and metadata. Preserve the current dev set and exclude its source chunks and
 translations from new training data. The scraper replaces `articles.jsonl`; it is not
 needed to resume from this snapshot.
-**HF:** files are mirrored in private `Shani123/re-inss-hard` (config `hard_inss2`; source articles = config `raw_v2`). See `hf_datasets.json`.
+**HF mirror (access required):** `Shani123/re-inss-hard` (config `hard_inss2`; source articles = config `raw_v2`). See `hf_datasets.json`.

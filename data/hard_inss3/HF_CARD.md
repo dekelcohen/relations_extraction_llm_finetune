@@ -1,6 +1,4 @@
 ---
-license: other
-license_name: research-internal
 language: [he, fa]
 pretty_name: RE INSS hard (raw articles + hard_inss2/3 extraction samples)
 task_categories: [token-classification, text-generation]
@@ -24,7 +22,7 @@ configs:
   data_files:
   - {split: train, path: raw/articles.jsonl}
 ---
-# re-inss-hard (PRIVATE)
+# re-inss-hard
 
 Hard relation/entity-extraction samples for Hebrew + Persian, and the INSS source articles they build on.
 Code: `relations_extraction_llm_finetune` (`train/hf_data.py`, manifest `hf_datasets.json`).
@@ -48,7 +46,7 @@ ds = load_dataset("Shani123/re-inss-hard", "hard_inss3", token=True)        # or
 In code, paths resolve through `train.hf_data.resolve_path("data/hard_inss3/train.jsonl")`. `RE_DATA_SOURCE=local` switches to the local files.
 
 **Notes**
-- Raw articles are copyrighted INSS content, kept for internal research only. Do not make this repo public.
+- Raw articles are publicly available from [INSS](https://www.inss.org.il/). The mirrored files are hosted in an access-controlled Hugging Face repository; that access setting does not restrict access to the original articles or grant redistribution rights.
 - People and facts in the samples are fictional. Real names appear only as cited distractors or in name pools.
 - `hard_inss3` grows to 100 docs (≈67 train / 33 eval). Its row count is in `meta.jsonl`; pinned revisions are in `hf_datasets.json`. Generation state (`plan.jsonl`, `attempts.jsonl` with every rejected candidate and its reasons, `ledger.jsonl`) is also in `hard_inss3/` for provenance.
 

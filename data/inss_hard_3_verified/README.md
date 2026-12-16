@@ -1,6 +1,4 @@
 ---
-license: other
-license_name: research-internal
 language: [fa]
 pretty_name: INSS Hard 3 Verified
 task_categories: [token-classification, text-generation]
@@ -13,7 +11,7 @@ configs:
 
 # INSS Hard 3 Verified
 
-Use this [private dataset](https://huggingface.co/datasets/Shani123/inss_hard_3_verified) for new Hard INSS 3 training and evaluation. Use the original snapshots to reproduce historical results.
+Use [INSS Hard 3 Verified](https://huggingface.co/datasets/Shani123/inss_hard_3_verified) for new Hard INSS 3 training and evaluation. The rows are synthetic, and the original INSS source articles are publicly available. Downloading the dataset files from Hugging Face requires repository access. Use the original snapshots to reproduce historical results.
 
 | Split | Original verified | Verified after repair | Total |
 |---|---:|---:|---:|
