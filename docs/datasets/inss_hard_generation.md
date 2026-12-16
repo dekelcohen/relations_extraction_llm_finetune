@@ -3,6 +3,9 @@
 How to produce the next batch of hard Persian relation-extraction docs (`hard_inss4`, ...) with the same rules as
 `hard_inss3`. Data lives in the private HF dataset `Shani123/re-inss-hard` (see `data/hard_inss3/README.md`).
 
+For new Hard INSS 3 training and evaluation, use the separate [verified dataset](../../data/inss_hard_3_verified/README.md).
+The original generation snapshots remain pinned for provenance and reproduction.
+
 **Code**
 - `re_synth/inss_multi.py`: rules, tags, plan, prompt, checker.
 - `re_synth/schemas.py`: `INSS_V3_SCHEMAS`, which includes the extraction rules.

@@ -1,5 +1,7 @@
 # hard_inss3: data lives on Hugging Face
 
+For new training and evaluation, use [`inss_hard_3_verified`](../inss_hard_3_verified/README.md) (61 train, 36 test). Use this original snapshot to reproduce historical results.
+
 **HF dataset:** [`Shani123/re-inss-hard`](https://huggingface.co/datasets/Shani123/re-inss-hard) (private). Config `hard_inss3` = this folder (`hard_inss3/`). Same repo also has `hard_inss2` (= `data/hard_inss`), `raw_v2` / `raw_v3` (INSS articles, = `data/raw/inss`).
 Dataset card source: `HF_CARD.md` (uploaded as the repo README).
 **Next batch / all generation rules:** [`docs/datasets/inss_hard_generation.md`](../../docs/datasets/inss_hard_generation.md).

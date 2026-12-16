@@ -250,6 +250,8 @@ data/hard_inss3/*
 !data/hard_inss3_distance_mix/
 data/hard_inss3_distance_mix/train.jsonl
 data/hard_inss3_distance_mix/test.jsonl
+!data/inss_hard_3_verified/
+data/inss_hard_3_verified/*.jsonl
 data/inss_synth_comparison/
 !data/hard_inss3_verified_test/
 !data/hard_inss3_distance_diagnostic/
