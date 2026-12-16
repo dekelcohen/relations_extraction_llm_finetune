@@ -15,7 +15,7 @@ The script names say "inss3" but they serve every batch.
 ## 1. Flow
 
 ```
-plan ──► run (generate ──► programmatic checks ──► novelty ──► blind judge F1≥0.7) ──► export (+QA report) ──► HF push
+plan ──► run (generate ──► programmatic checks ──► novelty ──► blind judge F1≥0.90) ──► export (+QA report) ──► HF push
   ▲            │ fail: retry (≤3 attempts/doc, provider errors don't count)
   └ seed pools └► attempts.jsonl (append-only, every candidate + reasons) / ledger.jsonl (every paid call)
 ```
@@ -59,7 +59,7 @@ Each schema carries **schema-specific rules plus a worked example** (`Schema.ins
 - **Adjacent id pair** (`near_id_pair`, ≥30 docs): ≥3 records have the true id and another id-like number (postal code, phone, badge…) within 120 chars of each other, near the name.
 - Always-on tags per schema (`ALWAYS`); optional tags are balanced across docs (`TAGS`).
 - Novelty: 6-gram containment < 0.08 against every INSS article, every earlier `hard_inss*` batch and the other accepted docs.
-- Blind judge strict F1 ≥ 0.7.
+- Blind judge strict F1 ≥ 0.90 by default for this builder; the frozen Hard INSS 3 snapshot used 0.70.
 
 ## 3. Next batch, step by step (example `hard_inss4`)
 

@@ -9,3 +9,9 @@ The builder considers only `prog_fail` attempts from planned training specs whos
 The 15 supplemental test rows have no verified training sibling; deterministic source-ID hashing selects 8 person, 4 supply, and 3 asset rows. Do not mix their scores into the verified benchmark.
 
 To reproduce, restore `hard_inss3` from the source snapshot `a7b90eafd013e95fa94cb3f7ea303276cdcd8e27` and run `python scripts/build_hard_inss_distance_mix.py --source <restored-folder>`. To fetch the built variant, run `python train/hf_data.py restore hard_inss3_distance_mix`.
+
+## Insertion-only repair
+
+From the repository root, run `python scripts/build_hard_inss_distance_mix.py --repair` to check the 31 selected rejects without calling the judge. Add `--confirm-live` to blind-judge passing edits with GPT-6.2 Sol at F1 ≥ 0.90. This reads the original attempt and the mix from local files or pinned HF snapshots.
+
+The repaired variant goes to `outputs/hard_inss3_distance_repaired/` by default. It keeps the verified rows unchanged and includes only passing repairs (`distance_repaired`) in their original split. `verdicts.jsonl` records all targets, including failures, and `proposals.jsonl` contains the edited candidates. Do not combine repaired diagnostic scores with the frozen 22-row benchmark.

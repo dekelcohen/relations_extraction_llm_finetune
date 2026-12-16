@@ -318,6 +318,31 @@ def _far_gap(text: str, rec: dict, slot: str, fact_slots: list[str], pair: int =
     return min(abs(a - v) for a in anchors for v in vpos) if vpos and anchors else None
 
 
+def distance_deficits(spec: dict, text: str, recs: list[dict]) -> dict[str, int]:
+    """Measure how many characters short each distance requirement is.
+    A missing qualifying anchor ranks worse than any measured gap.
+    """
+    sch = INSS_V3_SCHEMAS[spec["schema_id"]]
+    facts = [s.name for s in sch.slots if s.name != sch.id_slot]
+    gaps = [{k: _far_gap(text, r, k, facts) for k in facts if r.get(k)} for r in recs]
+
+    def deficit(values, threshold, required):
+        ordered = sorted((g for g in values if g is not None), reverse=True)
+        return max(0, threshold - ordered[required - 1]) if len(ordered) >= required else threshold + 1
+
+    def far_records(slots):
+        return (max((r[k] for k in slots if r.get(k) is not None), default=None) for r in gaps)
+
+    far_slots = FAR_SLOTS[spec["schema_id"]]
+    deficits = {
+        "no_long_distance_fact": deficit((g for r in gaps for g in r.values()), 1200, 1),
+        f"few_far_{'_'.join(far_slots)}": deficit(far_records(far_slots), 1500, 2),
+    }
+    if _far_employer_line(spec):
+        deficits["few_far_employer"] = deficit(far_records(("employed_by_org", "employed_by_state")), 1500, 2)
+    return deficits
+
+
 def check_doc(spec: dict, o: dict, doc_min: int = DOC_MIN) -> list[str]:
     """Programmatic validation of a generated candidate {text, records, decoys}. Empty list = pass."""
     sch = INSS_V3_SCHEMAS[spec["schema_id"]]
@@ -377,21 +402,7 @@ def check_doc(spec: dict, o: dict, doc_min: int = DOC_MIN) -> list[str]:
         if isinstance(rr, int) and 0 <= rr < len(recs) and isinstance(recs[rr], dict) \
                 and norm(recs[rr].get(d.get("slot"))) == norm(d["value"]):
             iss.append("decoy_is_gold")
-    facts = [s.name for s in sch.slots if s.name != sch.id_slot]
-    gaps = [_far_gap(t, r, k, facts) for r in recs for k in facts if r.get(k)]
-    if not any(g is not None and g >= 1200 for g in gaps):
-        iss.append("no_long_distance_fact")
-    far_slots = FAR_SLOTS[spec["schema_id"]]
-    far = [r for r in recs if any(r.get(k) and (g := _far_gap(t, r, k, facts)) is not None and g >= 1500
-                                  for k in far_slots)]
-    if len(far) < 2:
-        iss.append(f"few_far_{'_'.join(far_slots)}")
-    if _far_employer_line(spec):
-        emp = ["employed_by_org", "employed_by_state"]
-        far_e = [r for r in recs if any(r.get(k) and (g := _far_gap(t, r, k, facts)) is not None and g >= 1500
-                                        for k in emp)]
-        if len(far_e) < 2:
-            iss.append("few_far_employer")
+    iss.extend(k for k, gap in distance_deficits(spec, t, recs).items() if gap)
     if "near_id_pair" in spec.get("tags", []) and near_id_pairs(t, recs, sch.id_slot) < MIN_NEAR_ID_PAIRS:
         iss.append("few_near_id_pairs")
     return sorted(set(iss))

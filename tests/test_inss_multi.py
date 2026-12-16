@@ -8,7 +8,7 @@ from pathlib import Path
 from re_synth import inss_multi as M
 from re_synth.schemas import INSS_V3_SCHEMAS, SCHEMAS, schema_of
 from re_synth.score import slot_types_for
-from scripts.build_hard_inss_distance_mix import build, read
+from scripts.build_hard_inss_distance_mix import DISTANCE_ISSUES, build, read, repair_doc
 
 ROOT = Path(__file__).resolve().parent.parent
 spec_ = importlib.util.spec_from_file_location("b3", ROOT / "scripts" / "build_hard_inss3.py")
@@ -56,6 +56,40 @@ def test_novelty_flags_copy_only():
     a, b = _good(M.plan(10)[0])["text"], _good(M.plan(10)[1])["text"]
     corpus = {"x": M.shingles(a)}
     assert M.novelty_issues(a, corpus) and not M.novelty_issues(b, corpus)
+
+
+def test_distance_repair_only_inserts_and_keeps_gold():
+    spec = next(s for s in M.plan(10) if s["schema_id"] == "person_affiliation")
+    output = _good(spec)
+    parts = output["text"].split("\n\n")
+    parts[2] = parts[2][:500]
+    parts.insert(3, parts.pop(-2))
+    output["text"] = "\n\n".join(parts) + "\n\n" + " بازخوانی" * 460
+    issues = set(M.check_doc(spec, output))
+    assert issues and issues <= DISTANCE_ISSUES
+
+    repaired, issues = repair_doc(spec, output, spec["id"], {})
+    assert not issues and not M.check_doc(spec, repaired)
+    assert {k: v for k, v in repaired.items() if k != "text"} == {k: v for k, v in output.items() if k != "text"}
+    remaining = iter(repaired["text"])
+    assert all(c in remaining for c in output["text"])
+    assert len(repaired["text"]) > len(output["text"])
+
+    broken = {**output, "records": []}
+    assert repair_doc(spec, broken, spec["id"], {}) == (None, ["no_json"])
+
+
+def test_inss3_cli_judge_default_rejects_point_eight_nine(monkeypatch, tmp_path):
+    def check_gate(args):
+        spec = M.plan(1)[0]
+        monkeypatch.setattr(B3, "sample_f1", lambda _: 0.8999)
+        assert B3.judge_doc(spec, _good(spec), args)["status"] == "judge_fail"
+        monkeypatch.setattr(B3, "sample_f1", lambda _: 0.900)
+        assert B3.judge_doc(spec, _good(spec), args)["status"] == "ok"
+
+    monkeypatch.setattr(B3, "cmd_run", check_gate)
+    monkeypatch.setattr(sys, "argv", ["build_hard_inss3.py", "run", "--mock", "--out", str(tmp_path)])
+    B3.main()
 
 
 def test_distance_mix_marks_selected_rows_without_changing_eval(tmp_path):

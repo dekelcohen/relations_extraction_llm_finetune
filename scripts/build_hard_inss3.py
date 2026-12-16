@@ -33,6 +33,8 @@ from re_synth.schemas import INSS_V3_SCHEMAS  # noqa: E402
 from re_synth.score import parse_prediction_lenient, sample_f1, score_sample, slot_types_for  # noqa: E402
 
 DEFAULT_OUT = Path("data/hard_inss3")
+DEFAULT_MIN_F1 = 0.90
+DEFAULT_JUDGE = "copilot-gpt-6.2-sol"
 EXISTING = [Path("data/hard_inss/train.jsonl"), Path("data/hard_inss/dev.jsonl")]
 _lock = threading.RLock()
 
@@ -250,9 +252,9 @@ def judge_doc(spec, o, a) -> dict:
             recs, valid, _ = parse_prediction_lenient(raw)
         s = M.to_sample(spec, o)
         m = score_sample(recs, valid, s["gt"], s["decoys"], s["text"], slot_types_for(s["schema_id"]))
-        f1 = round(sample_f1(m), 3)
-        return {"blind_f1": f1, "blind_pred": recs, "judge": "mock" if a.mock else a.judge,
-                "status": "ok" if f1 >= a.min_f1 else "judge_fail"}
+        f1 = sample_f1(m)
+        return {"blind_f1": round(f1, 3), "blind_pred": recs, "judge": "mock" if a.mock else a.judge,
+                "min_f1": a.min_f1, "status": "ok" if f1 >= a.min_f1 else "judge_fail"}
     except Exception as e:
         return {"status": "judge_error", "error": repr(e)[:300]}
 
@@ -378,7 +380,7 @@ CHECKS = [
     "Real public figures only as cited distractors (name + fact + host on one line); INSS / Iran International never gold.",
     "Novelty: 6-gram containment <0.08 against all INSS articles, hard_inss2 texts and the other accepted docs.",
     "Blind judge: a different model family (GPT Sol 6.2; generator = Sonnet 5.5) extracts from the text alone, with the "
-    "production prompt and no gold. The doc is accepted only if strict F1 vs gold ≥ 0.7. Below that, the doc is rejected and regenerated.",
+    "production prompt and no gold. The doc is accepted only if strict F1 vs gold meets the threshold recorded for that verdict.",
 ]
 
 
@@ -399,6 +401,8 @@ def quality_report(out: Path) -> str:
     novelty = sum(any(i.startswith("dup_of") for i in r.get("issues", [])) for r in gens)
     kinds = Counter(k for r in gens if r["status"] == "prog_fail" for k in {_issue_kind(i) for i in r["issues"]})
     jf = [r["blind_f1"] for r in gens if r["status"] == "judge_fail"]
+    thresholds = sorted({r.get("min_f1", 0.70) for r in rows if "blind_f1" in r})
+    threshold_note = ", ".join(f"{v:.2f}" for v in thresholds) or "-"
     f1 = sorted(r["blind_f1"] for r in acc.values())
     rej = [r for r in rows if r.get("rejudge")]
     by_schema = Counter(specs[i]["schema_id"] for i in acc if i in specs)
@@ -412,7 +416,8 @@ def quality_report(out: Path) -> str:
          "| stage | candidates rejected | share of attempts |", "|---|---|---|",
          f"| programmatic checks | {st['prog_fail']} | {pct(st['prog_fail'], len(gens))} |",
          f"| of which novelty (overlap with sources) | {novelty} | {pct(novelty, len(gens))} |",
-         f"| blind judge F1 < 0.7 | {st['judge_fail']} | {pct(st['judge_fail'], len(gens))} |", ""]
+         f"| blind judge F1 below threshold | {st['judge_fail']} | {pct(st['judge_fail'], len(gens))} |", "",
+         f"Recorded blind-judge F1 thresholds: {threshold_note}.", ""]
     if f1:
         L += [f"**Blind judge agreement on accepted docs** (independent model re-extracts, strict F1 vs gold): "
               f"mean **{sum(f1) / len(f1):.3f}**, min {f1[0]:.3f}, median {f1[len(f1) // 2]:.3f}, "
@@ -462,7 +467,7 @@ def cmd_preview(a):
 
 def cmd_pilot(a):
     a.out, a.mock, a.n, a.limit = "data/hard_inss3_pilot_mock", True, 10, 10
-    a.max_attempts, a.min_f1 = 1, 0.7
+    a.max_attempts = 1
     out = Path(a.out)
     for f in ("attempts.jsonl",):
         (out / f).unlink(missing_ok=True)
@@ -483,10 +488,10 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--ids", nargs="*")
     ap.add_argument("--model", default=DEFAULT_MODEL)
-    ap.add_argument("--judge", default="copilot-gpt-6.2-sol")
+    ap.add_argument("--judge", default=DEFAULT_JUDGE)
     ap.add_argument("--reasoning-effort", default=DEFAULT_REASONING_EFFORT)
     ap.add_argument("--workers", type=int, default=3)
-    ap.add_argument("--min-f1", type=float, default=0.7, dest="min_f1")
+    ap.add_argument("--min-f1", type=float, default=DEFAULT_MIN_F1, dest="min_f1")
     ap.add_argument("--max-attempts", type=int, default=2, dest="max_attempts")
     ap.add_argument("--max-errors", type=int, default=3, dest="max_errors", help="provider errors per spec before it is skipped")
     ap.add_argument("--max-judge-calls", type=int, default=200, dest="max_judge_calls")
