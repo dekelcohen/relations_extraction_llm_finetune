@@ -84,6 +84,9 @@ for subset, dataset, _ in VIEWS:
             MODELS.setdefault(label, {})[VERIFIED_22] = ROOT / path
 for label, path in load_view(FULL_VIEW)["preds"].items():
     MODELS.setdefault(label, {})[VERIFIED_36] = ROOT / path
+MODELS.setdefault("qwen3-4b-ft (s2 self-distill)", {})[VERIFIED_ALL] = (
+    E / f"qwen3-4b-ft-stage2-awq.{ALL_SET}.preds.jsonl"
+)
 MODELS["qwen3-4b-ft (s1)"]["hard_inss"] = E / "qwen3-4b-ft-s1.hard_inss.preds.jsonl"
 s1_test_long = E / "qwen3-4b-ft-s1.test_long.preds.jsonl"
 if s1_test_long.is_file() or s1_test_long.with_suffix(".jsonl.metrics.json").is_file():
