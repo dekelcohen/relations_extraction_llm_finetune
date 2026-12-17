@@ -1,4 +1,4 @@
-"""Evaluate OpenRouter baselines on pinned INSS holdouts (Qwen4 by default)."""
+"""Evaluate OpenRouter baselines on pinned INSS datasets (Qwen4 by default)."""
 from __future__ import annotations
 
 import argparse
@@ -31,6 +31,8 @@ SETS = {
     "hard_inss": ("data/hard_inss/dev.jsonl", 39, 38),
     "inss3-fixed": ("data/inss_hard_3_verified/test.jsonl", 36, 36),
 }
+ALL_SET = "inss3-all"
+TRAIN_PATH = "data/inss_hard_3_verified/train.jsonl"
 REPAIR = "distance_repair"
 
 
@@ -63,14 +65,34 @@ def predict(row, key, model=MODEL):
     return result
 
 
+def cached_test_predictions(model, test_ids):
+    path = prediction_path("inss3-fixed", model)
+    if not path.is_file():
+        return []
+    rows = read_jsonl(str(path))
+    if len(rows) != len(test_ids) or {r["id"] for r in rows} != test_ids or any(r["model"] != model for r in rows):
+        raise ValueError("Cached INSS 3 test predictions do not match this model and split")
+    return rows
+
+
 def run(name, key, workers, model=MODEL):
-    source, expected_rows, expected_ids = SETS[name]
-    rows = read_jsonl(str(ROOT / source))
+    if name == ALL_SET:
+        train = read_jsonl(str(ROOT / TRAIN_PATH))
+        test = read_jsonl(str(ROOT / SETS["inss3-fixed"][0]))
+        if len(train) != 61 or any(r["meta"]["verification_status"] != "verified" for r in train):
+            raise ValueError("Expected 61 verified INSS 3 train rows")
+        cohort_rows(test)
+        rows = train + test
+        expected_rows = expected_ids = 97
+        cohorts = {"train": train, "test": test}
+    else:
+        source, expected_rows, expected_ids = SETS[name]
+        rows = read_jsonl(str(ROOT / source))
+        cohorts = dict(zip(("original", "repaired"), cohort_rows(rows))) if name == "inss3-fixed" else {}
     # The legacy baseline predicts the last row per ID and scores all 39 rows.
     unique = {row["id"]: row for row in rows}
     if (len(rows), len(unique)) != (expected_rows, expected_ids):
-        raise ValueError(f"Unexpected size for pinned holdout {source}")
-    cohorts = dict(zip(("original", "repaired"), cohort_rows(rows))) if name == "inss3-fixed" else {}
+        raise ValueError(f"Unexpected row or ID count for {name}")
 
     final = prediction_path(name, model)
     partial = final.with_suffix(".partial.jsonl")
@@ -85,8 +107,14 @@ def run(name, key, workers, model=MODEL):
         raise ValueError(f"Completed predictions do not cover {name}")
     if current != final:
         partial.parent.mkdir(parents=True, exist_ok=True)
-        pending = (row for sid, row in unique.items() if sid not in done)
+        seed = cached_test_predictions(model, {r["id"] for r in test}) if name == ALL_SET else []
         with partial.open("a", encoding="utf-8") as out, ThreadPoolExecutor(max_workers=workers) as pool:
+            for result in seed:
+                if result["id"] not in done:
+                    out.write(json.dumps(result, ensure_ascii=False) + "\n")
+                    done[result["id"]] = result["raw"]
+            out.flush()
+            pending = (row for sid, row in unique.items() if sid not in done)
             for result in pool.map(lambda row: predict(row, key, model), pending):
                 out.write(json.dumps(result, ensure_ascii=False) + "\n")
                 out.flush()
@@ -109,7 +137,7 @@ def run(name, key, workers, model=MODEL):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--set", choices=SETS, action="append", dest="sets")
+    parser.add_argument("--set", choices=(*SETS, ALL_SET), action="append", dest="sets")
     parser.add_argument("--model", choices=OPENROUTER_MODELS, action="append", dest="models")
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()

@@ -18,12 +18,13 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "train"))
 from hf_data import resolve_path  # noqa: E402
 from eval.inss3_report import FULL_SECTION, FULL_VIEW, QWEN4_SECTIONS, VERIFIED_22, VERIFIED_36, VIEWS, load_view  # noqa: E402
-from eval.predict_qwen4_inss import LABEL as QWEN4_LABEL, prediction_path as qwen4_predictions  # noqa: E402
+from eval.predict_qwen4_inss import ALL_SET, LLAMA_MODEL, LABEL as QWEN4_LABEL, prediction_path as qwen4_predictions  # noqa: E402
 from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate  # noqa: E402
 
 E = ROOT / "outputs" / "eval"
 HARD_INSS_LABEL = "hard_inss (t=39)"
+VERIFIED_ALL = "INSS 3 verified (all=97)"
 ARCHIVE = Path(__file__).with_name("historical_slot_f1.json")
 VERIFIER_RESULTS = Path(__file__).with_name("verifier_llama_summary.json")
 VERIFIER_DATASET = "https://huggingface.co/datasets/Shani123/re-verification-hefa"
@@ -64,16 +65,18 @@ MODELS = {
                                    "test_long": E / "qwen3.8-27b-ft-stage2-int4-medium.test_long.preds.jsonl",
                                    "hard_inss": E / "qwen3.8-27b-ft-stage2-int4-medium.hard_inss.preds.jsonl"},
     "llama-3.3-70b": {"pilot": ROOT / "data/pilot/preds_weak.jsonl", "grpo_dev": ROOT / "data/stage_2_RL_GRPO/preds_weak.jsonl",
-                      "test_long": ROOT / "data/test_long/preds_weak.jsonl", "hard_inss": ROOT / "data/hard_inss/preds_weak.jsonl"},
+                      "test_long": ROOT / "data/test_long/preds_weak.jsonl", "hard_inss": ROOT / "data/hard_inss/preds_weak.jsonl",
+                      VERIFIED_ALL: qwen4_predictions(ALL_SET, LLAMA_MODEL)},
     "Sonnet 5.5": {"pilot": ROOT / "data/pilot/preds_strong.jsonl", "grpo_dev": ROOT / "data/stage_2_RL_GRPO/preds_strong.jsonl",
                    "test_long": ROOT / "data/test_long/preds_strong.jsonl",
                    "hard_inss": E / "sonnet-5.5-copilot.hard_inss.preds.jsonl"},
     "GLM-5.3 (OpenRouter)": {s: E / f"glm-5.3.{s}.preds.jsonl" for s in ("test_long", "hard_inss")},
-    QWEN4_LABEL: {"pilot": qwen4_predictions("pilot"), "hard_inss": qwen4_predictions("hard_inss")},
+    QWEN4_LABEL: {"pilot": qwen4_predictions("pilot"), "hard_inss": qwen4_predictions("hard_inss"),
+                  VERIFIED_ALL: qwen4_predictions(ALL_SET)},
 }
 METRIC_MODEL_IDS = {"GLM-5.3 (OpenRouter)": "z-ai/glm-5.3"}
 SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
-        VERIFIED_22, VERIFIED_36, "INSS 3 diagnostic"]
+        VERIFIED_22, VERIFIED_36, VERIFIED_ALL, "INSS 3 diagnostic"]
 for subset, dataset, _ in VIEWS:
     column = VERIFIED_22 if subset == "verified" else "INSS 3 diagnostic"
     for label, path in load_view(dataset)["preds"].items():
@@ -227,7 +230,7 @@ def main():
             row[s] = v
         p = by_set.get("test_long")
         row["test_long (70, no trunc)"] = slot_f1(cache["test_long"], p, keep70) if p and p.exists() else None
-        for s in (VERIFIED_22, VERIFIED_36, "INSS 3 diagnostic"):
+        for s in (VERIFIED_22, VERIFIED_36, VERIFIED_ALL, "INSS 3 diagnostic"):
             p = by_set.get(s)
             row[s] = metrics_slot_f1(p) if p else None
         if (p := by_set.get(VERIFIED_36)) and row[VERIFIED_22] is None:
@@ -258,6 +261,7 @@ def main():
         f"{HARD_INSS_LABEL} uses the 39-row Hard 2 dev split (38 prediction IDs). "
         f"{VERIFIED_22} is the original benchmark; {VERIFIED_36} is the current test split "
         "(22 originals + 14 verified repairs). INSS 3 diagnostic is historical (15 unverified rows from the old mixed set). "
+        f"{VERIFIED_ALL} combines 61 train and 36 test rows and is not a held-out metric. "
         "Sonnet 5.5 uses historical OpenRouter results on pilot, grpo_dev, and test_long, and Copilot on the historical INSS sets. "
         "Bold/shaded = best in that column. &ndash; = no score available in the report inputs. "
         f"&dagger; = {html.escape(archived['source'])}; prediction-level analysis requires the original predictions.</p>"

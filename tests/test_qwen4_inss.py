@@ -42,6 +42,36 @@ def test_fixed_cohorts_reject_old_unverified_rows():
         qwen4.cohort_rows(repaired + original)
 
 
+def test_full_verified_scores_union_and_reuses_matching_test_predictions(tmp_path, monkeypatch):
+    def write_rows(path, rows):
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    train = [eval_row(f"train-{i}") for i in range(61)]
+    test = [eval_row(f"test-{i}", repaired=i >= 22) for i in range(36)]
+    train_file, test_file = tmp_path / "train.jsonl", tmp_path / "test.jsonl"
+    write_rows(train_file, train)
+    write_rows(test_file, test)
+    monkeypatch.setattr(qwen4, "TRAIN_PATH", train_file)
+    monkeypatch.setitem(qwen4.SETS, "inss3-fixed", (test_file, 36, 36))
+    monkeypatch.setattr(qwen4, "prediction_path", lambda name, model: tmp_path / f"{name}.jsonl")
+    model = qwen4.LLAMA_MODEL
+
+    def predict(row, key, model):
+        assert row["id"].startswith("train-")
+        return {"id": row["id"], "model": model, "raw": '{"records":[]}'}
+
+    cached = [{"id": row["id"], "model": model, "raw": '{"records":[]}\n'} for row in test]
+    write_rows(qwen4.prediction_path("inss3-fixed", model), cached)
+    monkeypatch.setattr(qwen4, "predict", predict)
+    qwen4.run(qwen4.ALL_SET, "unused", 1, model)
+    output = qwen4.prediction_path(qwen4.ALL_SET, model)
+    preds = qwen4.read_jsonl(str(output))
+    assert len(preds) == 97 and {r["id"] for r in preds} == {r["id"] for r in train + test}
+    assert preds[:36] == cached
+    report = json.loads(output.with_suffix(".jsonl.metrics.json").read_text())["report"]
+    assert [report[group]["n"] for group in ("all", "train", "test")] == [97, 61, 36]
+
+
 @pytest.mark.parametrize(("model_id", "budget"), [(qwen4.DEEPSEEK_MODEL, 16384), (qwen4.QWEN27_MODEL, 12288)])
 def test_reasoning_models_use_explicit_completion_budgets(monkeypatch, model_id, budget):
     def extract(messages, key, *, model, max_tokens, reasoning_effort):
