@@ -21,8 +21,8 @@ def test_resume_preserves_cached_predictions_and_legacy_row_weighting(tmp_path, 
     cached = {"id": "cached", "model": qwen4.MODEL, "raw": '{"records":[]}'}
     output.with_suffix(".partial.jsonl").write_text(json.dumps(cached) + "\n", encoding="utf-8")
     monkeypatch.setitem(qwen4.SETS, "hard_inss", (gold, 3, 2))
-    monkeypatch.setattr(qwen4, "prediction_path", lambda _: output)
-    monkeypatch.setattr(qwen4, "predict", lambda row, key: cached | {"id": row["id"], "raw": row["text"]})
+    monkeypatch.setattr(qwen4, "prediction_path", lambda *_: output)
+    monkeypatch.setattr(qwen4, "predict", lambda row, key, model: cached | {"id": row["id"], "raw": row["text"]})
 
     qwen4.run("hard_inss", "unused", 1)
 
@@ -40,3 +40,14 @@ def test_fixed_cohorts_reject_old_unverified_rows():
     repaired[0]["meta"]["verification_status"] = "distance_only_reject"
     with pytest.raises(ValueError, match="only verified"):
         qwen4.cohort_rows(repaired + original)
+
+
+@pytest.mark.parametrize(("model_id", "budget"), [(qwen4.DEEPSEEK_MODEL, 16384), (qwen4.QWEN27_MODEL, 12288)])
+def test_reasoning_models_use_explicit_completion_budgets(monkeypatch, model_id, budget):
+    def extract(messages, key, *, model, max_tokens, reasoning_effort):
+        assert (model, max_tokens, reasoning_effort) == (model_id, budget, "medium")
+        return '{"records":[]}'
+
+    monkeypatch.setattr(qwen4, "extract", extract)
+    result = qwen4.predict(eval_row("test"), "unused", model_id)
+    assert result["model"] == model_id

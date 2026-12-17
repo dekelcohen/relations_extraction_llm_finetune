@@ -36,6 +36,20 @@ def test_prepare_report_inputs_stays_offline_when_requested(tmp_path, monkeypatc
         prepare_report_inputs.main()
 
 
+def test_any_full_verified_baseline_requires_full_gold(tmp_path, monkeypatch):
+    manifest = tmp_path / prepare_report_inputs.VERIFIED_VIEW
+    manifest.parent.mkdir(parents=True)
+    preds = "llama.preds.jsonl"
+    (tmp_path / preds).touch()
+    gold = "data/inss_hard_3_verified/test.jsonl"
+    manifest.write_text(json.dumps({"eval_rows": gold, "preds": {"Llama": preds}}))
+    monkeypatch.setattr(prepare_report_inputs, "ROOT", tmp_path)
+    monkeypatch.setattr(prepare_report_inputs, "GOLD_FILES", ())
+    monkeypatch.setenv("RE_DATA_SOURCE", "local")
+    with pytest.raises(SystemExit, match=gold):
+        prepare_report_inputs.main()
+
+
 def test_assistant_text_extracts_unwrapped_message():
     message = json.dumps({"records": [{"entity": "long text " * 20}]})
     stdout = "\n".join(json.dumps(event) for event in (

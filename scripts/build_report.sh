@@ -59,7 +59,7 @@ python eval/append_section.py --skip-missing-models --report outputs/report/pilo
   --model qwen3.5-9b-ft-stage2=$E/qwen3.5-9b-ft-stage2.test_long.preds.jsonl $(n27 test_long) \
   --note "never used for training or checkpoint selection; lenient scorer"
 python eval/append_section.py --skip-missing-models --report outputs/report/pilot_compare.html --id hard_inss \
-  --title "hard_inss dev (39 hard INSS-hosted docs, he+fa, up to 9.6k chars, chunked inference)" --rows data/hard_inss/dev.jsonl \
+  --title "hard_inss (t=39) - Hard 2 dev split" --rows data/hard_inss/dev.jsonl \
   --model qwen3-4b-grpo=$E/grpo.hard_inss.preds.jsonl --model qwen3-4b-ft-stage2=$E/qwen3-4b-ft-stage2-awq.hard_inss.preds.jsonl \
   --model "qwen3-4b-ft (s1)=$E/qwen3-4b-ft-s1.hard_inss.preds.jsonl" \
   --model "$SONNET=$E/sonnet-5.5-copilot.hard_inss.preds.jsonl" \

@@ -1,5 +1,5 @@
 {
-  "label": "Hard INSS 3: verified test",
+  "label": "INSS 3 verified (22)",
   "eval_rows": "data/hard_inss3_distance_mix/test.jsonl",
   "verification_status": "verified",
   "preds": {

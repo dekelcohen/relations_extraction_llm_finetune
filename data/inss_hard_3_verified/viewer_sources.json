@@ -1,7 +1,10 @@
 {
-  "label": "Hard INSS 3: fixed verified test",
+  "label": "INSS 3 verified (36)",
   "eval_rows": "data/inss_hard_3_verified/test.jsonl",
   "preds": {
+    "Qwen3.8-27B (OpenRouter, medium)": "outputs/eval/qwen3.8-27b-openrouter-medium.inss3-fixed.preds.jsonl",
+    "llama-3.3-70b": "outputs/eval/llama-3.3-70b-openrouter.inss3-fixed.preds.jsonl",
+    "DeepSeek V4.1 Flash 1017 (OpenRouter, medium)": "outputs/eval/deepseek-v4.1-flash-1017-openrouter-medium.inss3-fixed.preds.jsonl",
     "Qwen4-35B-A3B (OpenRouter)": "outputs/eval/qwen4-35b-a3b.inss3-fixed.preds.jsonl"
   }
 }

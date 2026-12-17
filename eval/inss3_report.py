@@ -10,15 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 VIEWS = (
-    ("verified", "hard_inss3_verified_test", "22 verified test documents"),
+    ("verified", "hard_inss3_verified_test", "22 original verified test documents"),
     ("diagnostic", "hard_inss3_distance_diagnostic", "15 distance-only diagnostics; unverified labels"),
 )
+FULL_VIEW = "inss_hard_3_verified"
+VERIFIED_22 = "INSS 3 verified (22)"
+VERIFIED_36 = "INSS 3 verified (36)"
 FOCUS_MODELS = ("Qwen3-4B stage 2 + INSS 3", "Qwen3-4B base")
 QWEN4_SECTIONS = (
     ("err_qwen4_hard_inss", "Hard INSS errors (Qwen4-35B)"),
-    ("err_qwen4_inss3_original", "Fixed INSS 3: original errors (Qwen4-35B)"),
-    ("err_qwen4_inss3_repaired", "Fixed INSS 3: repaired errors (Qwen4-35B)"),
+    ("err_qwen4_inss3_original", f"{VERIFIED_22}: errors (Qwen4-35B)"),
 )
+FULL_SECTION = ("err_inss3_verified_36", f"{VERIFIED_36}: OpenRouter errors")
 
 
 def load_view(dataset: str) -> dict:
@@ -27,16 +30,14 @@ def load_view(dataset: str) -> dict:
 
 def append_qwen4(report: Path, viewer_url: str) -> None:
     from eval.append_errors import main as append_errors
-    from eval.predict_qwen4_inss import LABEL, REPAIR, SETS, prediction_path
+    from eval.predict_qwen4_inss import LABEL, SETS, prediction_path
 
     legacy_preds = load_view("hard_inss")["preds"]
     cases = (
         ("hard_inss", "hard_inss", "39 legacy rows, 38 prediction IDs (last row per ID)", None,
          {label: legacy_preds[label] for label in ("llama-3.3-70b", "Sonnet 5.5", "GLM-5.3 (OpenRouter)")}),
-        ("inss3-fixed", "inss_hard_3_verified", "22 unchanged original documents", "",
+        ("inss3-fixed", FULL_VIEW, "22 unchanged original documents", "",
          load_view("hard_inss3_verified_test")["preds"]),
-        ("inss3-fixed", "inss_hard_3_verified", "14 verified repairs; no matched historical predictions",
-         REPAIR, {}),
     )
     for (section, title), (name, dataset, description, method, refs) in zip(QWEN4_SECTIONS, cases):
         path = prediction_path(name)
@@ -52,6 +53,25 @@ def append_qwen4(report: Path, viewer_url: str) -> None:
         for label, ref in refs.items():
             args.extend(("--model", f"{label}={ROOT / ref}", "--ref", label))
         append_errors(args)
+
+
+def append_full_verified(report: Path, viewer_url: str) -> None:
+    from eval.append_errors import main as append_errors
+
+    view = load_view(FULL_VIEW)
+    models = {label: ROOT / path for label, path in view["preds"].items() if (ROOT / path).is_file()}
+    if not models:
+        return
+    focus = next(iter(models))
+    section, title = FULL_SECTION
+    args = [
+        "--report", str(report), "--id", section, "--title", title,
+        "--rows", str(ROOT / view["eval_rows"]), "--lenient-scores", "--em", focus,
+        "--model", f"{focus}={models.pop(focus)}", "--viewer_url", viewer_url, "--viewer_dataset", FULL_VIEW,
+    ]
+    for label, path in models.items():
+        args.extend(("--model", f"{label}={path}", "--ref", label))
+    append_errors(args)
 
 
 def main() -> None:
@@ -83,6 +103,7 @@ def main() -> None:
         append_errors(args)
         after = section
     append_qwen4(a.report, a.viewer_url)
+    append_full_verified(a.report, a.viewer_url)
 
 
 if __name__ == "__main__":

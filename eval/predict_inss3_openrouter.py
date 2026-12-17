@@ -18,8 +18,11 @@ from re_synth import chunking  # noqa: E402
 MODEL = "meta-llama/llama-3.3-70b-instruct"
 
 
-def extract(messages, key, *, model=MODEL):
-    body = json.dumps(dict(model=model, messages=messages, temperature=0, max_tokens=5120)).encode()
+def extract(messages, key, *, model=MODEL, max_tokens=5120, reasoning_effort=None):
+    params = dict(model=model, messages=messages, temperature=0, max_tokens=max_tokens)
+    if reasoning_effort:
+        params["reasoning"] = {"effort": reasoning_effort}
+    body = json.dumps(params).encode()
     request = Request("https://openrouter.ai/api/v1/chat/completions", body,
                       {"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     for attempt in range(3):

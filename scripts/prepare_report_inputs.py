@@ -1,6 +1,7 @@
 """Restore only the private, pinned gold files needed to rebuild the report."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -15,12 +16,16 @@ GOLD_FILES = (
     "data/hard_inss/dev.jsonl",
     "data/hard_inss3_distance_mix/test.jsonl",
 )
+VERIFIED_VIEW = "data/inss_hard_3_verified/viewer_sources.json"
 
 
 def main() -> None:
     gold_files = GOLD_FILES
-    if (ROOT / "outputs/eval/qwen4-35b-a3b.inss3-fixed.preds.jsonl").is_file():
-        gold_files += ("data/inss_hard_3_verified/test.jsonl",)
+    manifest = ROOT / VERIFIED_VIEW
+    if manifest.is_file():
+        view = json.loads(manifest.read_text(encoding="utf-8"))
+        if any((ROOT / path).is_file() for path in view["preds"].values()):
+            gold_files += (view["eval_rows"],)
     for relative in gold_files:
         target = ROOT / relative
         if target.is_file():
