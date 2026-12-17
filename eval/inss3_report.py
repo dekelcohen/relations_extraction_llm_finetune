@@ -14,10 +14,44 @@ VIEWS = (
     ("diagnostic", "hard_inss3_distance_diagnostic", "15 distance-only diagnostics; unverified labels"),
 )
 FOCUS_MODELS = ("Qwen3-4B stage 2 + INSS 3", "Qwen3-4B base")
+QWEN4_SECTIONS = (
+    ("err_qwen4_hard_inss", "Hard INSS errors (Qwen4-35B)"),
+    ("err_qwen4_inss3_original", "Fixed INSS 3: original errors (Qwen4-35B)"),
+    ("err_qwen4_inss3_repaired", "Fixed INSS 3: repaired errors (Qwen4-35B)"),
+)
 
 
 def load_view(dataset: str) -> dict:
     return json.loads((ROOT / "data" / dataset / "viewer_sources.json").read_text(encoding="utf-8"))
+
+
+def append_qwen4(report: Path, viewer_url: str) -> None:
+    from eval.append_errors import main as append_errors
+    from eval.predict_qwen4_inss import LABEL, REPAIR, SETS, prediction_path
+
+    legacy_preds = load_view("hard_inss")["preds"]
+    cases = (
+        ("hard_inss", "hard_inss", "39 legacy rows, 38 prediction IDs (last row per ID)", None,
+         {label: legacy_preds[label] for label in ("llama-3.3-70b", "Sonnet 5.5", "GLM-5.3 (OpenRouter)")}),
+        ("inss3-fixed", "inss_hard_3_verified", "22 unchanged original documents", "",
+         load_view("hard_inss3_verified_test")["preds"]),
+        ("inss3-fixed", "inss_hard_3_verified", "14 verified repairs; no matched historical predictions",
+         REPAIR, {}),
+    )
+    for (section, title), (name, dataset, description, method, refs) in zip(QWEN4_SECTIONS, cases):
+        path = prediction_path(name)
+        if not path.is_file():
+            continue
+        args = [
+            "--report", str(report), "--id", section, "--title", f"{title} — {description}",
+            "--rows", str(ROOT / SETS[name][0]), "--lenient-scores", "--em", LABEL,
+            "--model", f"{LABEL}={path}", "--viewer_url", viewer_url, "--viewer_dataset", dataset,
+        ]
+        if method is not None:
+            args.extend(("--verification-method", method))
+        for label, ref in refs.items():
+            args.extend(("--model", f"{label}={ROOT / ref}", "--ref", label))
+        append_errors(args)
 
 
 def main() -> None:
@@ -48,6 +82,7 @@ def main() -> None:
             args.extend(("--model", f"{label}={path}", "--ref", label))
         append_errors(args)
         after = section
+    append_qwen4(a.report, a.viewer_url)
 
 
 if __name__ == "__main__":

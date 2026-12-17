@@ -1,0 +1,111 @@
+"""Evaluate Qwen4-35B-A3B via OpenRouter on the pinned INSS holdouts."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from eval.predict import chunk_prompt, read_jsonl, score_rows
+from eval.predict_inss3_openrouter import extract
+from eval.predict_qwen4_pilot import MODEL, ROOT
+from re_synth import chunking
+
+LABEL = "Qwen4-35B-A3B (OpenRouter)"
+SETS = {
+    "hard_inss": ("data/hard_inss/dev.jsonl", 39, 38),
+    "inss3-fixed": ("data/inss_hard_3_verified/test.jsonl", 36, 36),
+}
+REPAIR = "distance_repair"
+
+
+def prediction_path(name: str) -> Path:
+    return ROOT / "outputs/eval" / f"qwen4-35b-a3b.{name}.preds.jsonl"
+
+
+def cohort_rows(rows):
+    original, repaired = [], []
+    for row in rows:
+        meta = row["meta"]
+        if meta["verification_status"] != "verified":
+            raise ValueError("Fixed INSS 3 test must contain only verified rows")
+        (repaired if meta.get("verification_method") == REPAIR else original).append(row)
+    if (len(original), len(repaired)) != (22, 14):
+        raise ValueError("Expected 22 original and 14 repaired INSS 3 test rows")
+    return original, repaired
+
+
+def predict(row, key):
+    parts = chunking.split(row["text"])
+    raws = [extract(chunk_prompt(row, part), key, model=MODEL) for part in parts or [None]]
+    raw = raws[0] if len(raws) == 1 else chunking.merge_raws(
+        raws, json.loads(row["slot_types"]), row["text"])
+    result = {"id": row["id"], "model": MODEL, "raw": raw}
+    if len(raws) > 1:
+        result["chunks"] = raws
+    return result
+
+
+def run(name, key, workers):
+    source, expected_rows, expected_ids = SETS[name]
+    rows = read_jsonl(str(ROOT / source))
+    # The legacy baseline predicts the last row per ID and scores all 39 rows.
+    unique = {row["id"]: row for row in rows}
+    if (len(rows), len(unique)) != (expected_rows, expected_ids):
+        raise ValueError(f"Unexpected size for pinned holdout {source}")
+    cohorts = dict(zip(("original", "repaired"), cohort_rows(rows))) if name == "inss3-fixed" else {}
+
+    final = prediction_path(name)
+    partial = final.with_suffix(".partial.jsonl")
+    if final.exists() and partial.exists():
+        raise ValueError(f"Both completed and partial predictions exist for {name}")
+    current = final if final.exists() else partial
+    existing = read_jsonl(str(current)) if current.exists() else []
+    done = {row["id"]: row["raw"] for row in existing}
+    if len(done) != len(existing) or not done.keys() <= unique.keys() or any(r["model"] != MODEL for r in existing):
+        raise ValueError(f"Prediction checkpoint does not match {name}")
+    if current == final and done.keys() != unique.keys():
+        raise ValueError(f"Completed predictions do not cover {name}")
+    if current != final:
+        partial.parent.mkdir(parents=True, exist_ok=True)
+        pending = (row for sid, row in unique.items() if sid not in done)
+        with partial.open("a", encoding="utf-8") as out, ThreadPoolExecutor(max_workers=workers) as pool:
+            for result in pool.map(lambda row: predict(row, key), pending):
+                out.write(json.dumps(result, ensure_ascii=False) + "\n")
+                out.flush()
+                done[result["id"]] = result["raw"]
+                print(f"{name}: {len(done)}/{len(unique)}", flush=True)
+
+    per, report = score_rows(rows, done)
+    if len(rows) != len(unique):
+        _, grouped = score_rows(list(unique.values()), done)
+        report["unique_ids"] = grouped["all"]
+    for cohort, selected in cohorts.items():
+        _, grouped = score_rows(selected, done)
+        report[cohort] = grouped["all"]
+    final.with_suffix(".jsonl.metrics.json").write_text(
+        json.dumps({"report": report, "per_sample": per}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if current != final:
+        partial.replace(final)
+    print(f"{name}: {report['all']['n']} rows, slot-F1={report['all']['slot_f1']}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--set", choices=SETS, action="append", dest="sets")
+    parser.add_argument("--workers", type=int, default=6)
+    args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
+    load_dotenv(ROOT / ".env", override=False)
+    if not (key := os.environ.get("OPENROUTER_API_KEY")):
+        parser.error("Set OPENROUTER_API_KEY before running the baseline.")
+    for name in args.sets or SETS:
+        run(name, key, args.workers)
+
+
+if __name__ == "__main__":
+    main()

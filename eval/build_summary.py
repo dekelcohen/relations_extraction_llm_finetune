@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "train"))
 from hf_data import resolve_path  # noqa: E402
-from eval.inss3_report import VIEWS, load_view  # noqa: E402
+from eval.inss3_report import QWEN4_SECTIONS, VIEWS, load_view  # noqa: E402
+from eval.predict_qwen4_inss import LABEL as QWEN4_LABEL, prediction_path as qwen4_predictions  # noqa: E402
 from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate  # noqa: E402
 
@@ -66,11 +67,12 @@ MODELS = {
                    "test_long": ROOT / "data/test_long/preds_strong.jsonl",
                    "hard_inss": E / "sonnet-5.5-copilot.hard_inss.preds.jsonl"},
     "GLM-5.3 (OpenRouter)": {s: E / f"glm-5.3.{s}.preds.jsonl" for s in ("test_long", "hard_inss")},
-    "Qwen4-35B-A3B (OpenRouter)": {"pilot": E / "qwen4-35b-a3b.pilot.preds.jsonl"},
+    QWEN4_LABEL: {"pilot": qwen4_predictions("pilot"), "hard_inss": qwen4_predictions("hard_inss"),
+                  "INSS 3 fixed": qwen4_predictions("inss3-fixed")},
 }
 METRIC_MODEL_IDS = {"GLM-5.3 (OpenRouter)": "z-ai/glm-5.3"}
 SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
-        "INSS 3 verified", "INSS 3 diagnostic"]
+        "INSS 3 verified", "INSS 3 diagnostic", "INSS 3 fixed", "INSS 3 repaired"]
 for subset, dataset, _ in VIEWS:
     for label, path in load_view(dataset)["preds"].items():
         MODELS.setdefault(label, {})[f"INSS 3 {subset}"] = ROOT / path
@@ -137,11 +139,11 @@ def slot_f1(samples: list[dict], preds_path: Path, keep_ids: set[str] | None = N
     return aggregate(list(res.values())).get("slot_f1")
 
 
-def metrics_slot_f1(path: Path, model_id: str | None = None) -> float | None:
+def metrics_slot_f1(path: Path, model_id: str | None = None, *, group="all") -> float | None:
     mp = path.with_suffix(path.suffix + ".metrics.json")
     if mp.exists():
         report = json.loads(mp.read_text(encoding="utf-8")).get("report", {})
-        return (report.get("all") or report.get(model_id, {}).get("all", {})).get("slot_f1")
+        return (report.get(group) or report.get(model_id, {}).get(group, {})).get("slot_f1")
     return None
 
 
@@ -224,6 +226,11 @@ def main():
         for s in ("INSS 3 verified", "INSS 3 diagnostic"):
             p = by_set.get(s)
             row[s] = metrics_slot_f1(p) if p else None
+        p = by_set.get("INSS 3 fixed")
+        row["INSS 3 fixed"] = metrics_slot_f1(p) if p else None
+        row["INSS 3 repaired"] = metrics_slot_f1(p, group="repaired") if p else None
+        if p:
+            row["INSS 3 verified"] = metrics_slot_f1(p, group="original")
         for s, value in archived["models"].get(label, {}).items():
             if row[s] is None:
                 row[s] = value
@@ -247,7 +254,8 @@ def main():
         "test_long = 80 held-out long realistic docs, he+fa (never trained on); <b>test_long (70, no trunc)</b> = the same "
         "set minus the 10 docs where qwen3-4b-ft (s2) hit the token limit, so every model is compared on the identical 70 docs; "
         "hard_inss = 39 hard INSS-hosted docs, he+fa, up to 9.6k chars (never trained on). "
-        "INSS 3 verified = 22 held-out documents; INSS 3 diagnostic = 15 held-out documents with unverified labels. "
+        "INSS 3 verified = 22 unchanged original documents; INSS 3 diagnostic = historical mixed-set benchmark "
+        "(15 unverified rows). INSS 3 fixed = current 36-document test, including 14 repaired documents shown separately. "
         "Sonnet 5.5 uses historical OpenRouter results on pilot, grpo_dev, and test_long, and Copilot on the three INSS sets. "
         "Bold/shaded = best in that column. &ndash; = no score available in the report inputs. "
         f"&dagger; = {html.escape(archived['source'])}; prediction-level analysis requires the original predictions.</p>"
@@ -272,6 +280,7 @@ def main():
     new_inss = [("err4b_inss3_verified", "Hard INSS 3: verified errors"),
                 ("err4b_inss3_diagnostic", "Hard INSS 3: diagnostic errors (unverified)")]
     nav_targets[-1:-1] = [(key, title) for key, title in new_inss if f"<!--sec:{key}-->" in doc]
+    nav_targets.extend((key, title) for key, title in QWEN4_SECTIONS if f"<!--sec:{key}-->" in doc)
     nav = ("<nav style='margin:8px 0'><label>Jump to: <select onchange=\"if(this.value) location.hash=this.value\">"
            + "".join(f"<option value='{html.escape(t)}'>{html.escape(n)}</option>" for t, n in nav_targets)
            + "</select></label></nav>")

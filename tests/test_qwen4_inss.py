@@ -1,0 +1,42 @@
+import json
+
+import pytest
+
+from eval import predict_qwen4_inss as qwen4
+
+
+def eval_row(sid, *, repaired=False):
+    meta = {"verification_status": "verified"}
+    if repaired:
+        meta["verification_method"] = qwen4.REPAIR
+    return {"id": sid, "meta": meta, "text": "sample", "prompt": [], "gt": '{"records":[]}',
+            "decoys": "[]", "slot_types": "{}"}
+
+
+def test_resume_preserves_cached_predictions_and_legacy_row_weighting(tmp_path, monkeypatch):
+    gold = tmp_path / "gold.jsonl"
+    rows = [eval_row("fresh") | {"text": "first"}, eval_row("cached"), eval_row("fresh")]
+    gold.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    output = tmp_path / "preds.jsonl"
+    cached = {"id": "cached", "model": qwen4.MODEL, "raw": '{"records":[]}'}
+    output.with_suffix(".partial.jsonl").write_text(json.dumps(cached) + "\n", encoding="utf-8")
+    monkeypatch.setitem(qwen4.SETS, "hard_inss", (gold, 3, 2))
+    monkeypatch.setattr(qwen4, "prediction_path", lambda _: output)
+    monkeypatch.setattr(qwen4, "predict", lambda row, key: cached | {"id": row["id"], "raw": row["text"]})
+
+    qwen4.run("hard_inss", "unused", 1)
+
+    preds = qwen4.read_jsonl(str(output))
+    assert preds == [cached, cached | {"id": "fresh", "raw": "sample"}]
+    assert not output.with_suffix(".partial.jsonl").exists()
+    report = json.loads(output.with_suffix(".jsonl.metrics.json").read_text())["report"]
+    assert (report["all"]["n"], report["unique_ids"]["n"]) == (3, 2)
+
+
+def test_fixed_cohorts_reject_old_unverified_rows():
+    original = [eval_row(f"original-{i}") for i in range(22)]
+    repaired = [eval_row(f"repaired-{i}", repaired=True) for i in range(14)]
+    assert qwen4.cohort_rows(repaired + original) == (original, repaired)
+    repaired[0]["meta"]["verification_status"] = "distance_only_reject"
+    with pytest.raises(ValueError, match="only verified"):
+        qwen4.cohort_rows(repaired + original)

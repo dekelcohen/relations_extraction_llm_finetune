@@ -18,7 +18,10 @@ GOLD_FILES = (
 
 
 def main() -> None:
-    for relative in GOLD_FILES:
+    gold_files = GOLD_FILES
+    if (ROOT / "outputs/eval/qwen4-35b-a3b.inss3-fixed.preds.jsonl").is_file():
+        gold_files += ("data/inss_hard_3_verified/test.jsonl",)
+    for relative in gold_files:
         target = ROOT / relative
         if target.is_file():
             continue

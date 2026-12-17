@@ -36,6 +36,7 @@ def main(argv=None):
     ap.add_argument("--audit", default="outputs/audit/label_noise_audit.jsonl")
     ap.add_argument("--audit_set", default="")
     ap.add_argument("--verification-status", help="Only analyze rows with this meta.verification_status")
+    ap.add_argument("--verification-method", help="Filter meta.verification_method (empty for original rows)")
     ap.add_argument("--after", help="Insert after this report section ID instead of at the end")
     ap.add_argument("--lenient-scores", action="store_true", help="Show a lenient score table before Error Analysis")
     a = ap.parse_args(argv)
@@ -45,6 +46,8 @@ def main(argv=None):
     rows = load(a.rows if os.path.isfile(a.rows) else resolve_path(a.rows))
     if a.verification_status:
         rows = [r for r in rows if r.get("meta", {}).get("verification_status") == a.verification_status]
+    if a.verification_method is not None:
+        rows = [r for r in rows if (r.get("meta", {}).get("verification_method") or "") == a.verification_method]
     samples = []
     for r in rows:
         m = r.get("meta", {})
