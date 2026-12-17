@@ -247,7 +247,7 @@ sets to cover the same sample IDs, including the cached Sonnet hard_inss baselin
 `data/hard_inss/preds_strong.jsonl`.
 
 ### Open issues
-- **Qwen4 A100 fit unverified.** Measure peak GPU and host memory and throughput before scaling context; exact expert-adapter serving is also unverified.
+- **Qwen4 A100 fit and serving unverified.** Measure peak GPU and host memory and throughput before scaling context. Validate adapter parity before switching engines; the [serving notes](research/qwen4_35b_a3b_finetuning.md#4-hugging-face-alternative-and-serving) cover packed-expert formats and a potential SM80 hyper-connection delta bypass.
 - **A1 hypothesis (b), LoRA drift bnb-4bit→GPTQ, untested.** The `ftlim_bnb4` stage failed: vLLM 0.33 has no `bitsandbytes` quantization ("Unknown quantization method").
   - Testing it would need HF/unsloth generation on the bnb base (slow) or the adapter on the bf16 base.
   - It is unlikely to be the main cause: ft-only errors are recall/short-CoT errors, not format or garbage drift, and json_valid is 1.0.
