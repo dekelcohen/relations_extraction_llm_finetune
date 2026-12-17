@@ -76,11 +76,11 @@ MODELS = {
 }
 METRIC_MODEL_IDS = {"GLM-5.3 (OpenRouter)": "z-ai/glm-5.3"}
 SETS = ["pilot", "grpo_dev", "test_long", "test_long (70, no trunc)", "hard_inss",
-        VERIFIED_22, VERIFIED_36, VERIFIED_ALL, "INSS 3 diagnostic"]
+        VERIFIED_22, VERIFIED_36, VERIFIED_ALL]
 for subset, dataset, _ in VIEWS:
-    column = VERIFIED_22 if subset == "verified" else "INSS 3 diagnostic"
-    for label, path in load_view(dataset)["preds"].items():
-        MODELS.setdefault(label, {})[column] = ROOT / path
+    if subset == "verified":
+        for label, path in load_view(dataset)["preds"].items():
+            MODELS.setdefault(label, {})[VERIFIED_22] = ROOT / path
 for label, path in load_view(FULL_VIEW)["preds"].items():
     MODELS.setdefault(label, {})[VERIFIED_36] = ROOT / path
 MODELS["qwen3-4b-ft (s1)"]["hard_inss"] = E / "qwen3-4b-ft-s1.hard_inss.preds.jsonl"
@@ -230,7 +230,7 @@ def main():
             row[s] = v
         p = by_set.get("test_long")
         row["test_long (70, no trunc)"] = slot_f1(cache["test_long"], p, keep70) if p and p.exists() else None
-        for s in (VERIFIED_22, VERIFIED_36, VERIFIED_ALL, "INSS 3 diagnostic"):
+        for s in (VERIFIED_22, VERIFIED_36, VERIFIED_ALL):
             p = by_set.get(s)
             row[s] = metrics_slot_f1(p) if p else None
         if (p := by_set.get(VERIFIED_36)) and row[VERIFIED_22] is None:
@@ -260,7 +260,7 @@ def main():
         "set minus the 10 docs where qwen3-4b-ft (s2) hit the token limit, so every model is compared on the identical 70 docs; "
         f"{HARD_INSS_LABEL} uses the 39-row Hard 2 dev split (38 prediction IDs). "
         f"{VERIFIED_22} is the original benchmark; {VERIFIED_36} is the current test split "
-        "(22 originals + 14 verified repairs). INSS 3 diagnostic is historical (15 unverified rows from the old mixed set). "
+        "(22 originals + 14 verified repairs). "
         f"{VERIFIED_ALL} combines 61 train and 36 test rows and is not a held-out metric. "
         "Sonnet 5.5 uses historical OpenRouter results on pilot, grpo_dev, and test_long, and Copilot on the historical INSS sets. "
         "Bold/shaded = best in that column. &ndash; = no score available in the report inputs. "
