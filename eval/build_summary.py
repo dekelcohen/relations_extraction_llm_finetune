@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "train"))
 from hf_data import resolve_path  # noqa: E402
 from eval.inss3_report import FULL_SECTION, FULL_VIEW, QWEN4_SECTIONS, VERIFIED_22, VERIFIED_36, VIEWS, load_view  # noqa: E402
 from eval.predict_qwen4_inss import ALL_SET, LLAMA_MODEL, LABEL as QWEN4_LABEL, prediction_path as qwen4_predictions  # noqa: E402
+from eval.report_viewer_links import VIEWER_LINKS  # noqa: E402
 from re_synth.mine import load_preds, score_preds  # noqa: E402
 from re_synth.score import aggregate  # noqa: E402
 
@@ -297,7 +298,7 @@ def main():
     train_runs = training_runs_table()
 
     doc = re.sub(r"<!--sec:top-summary-->.*?<!--/sec:top-summary-->", "", doc, flags=re.S)
-    block = f"<!--sec:top-summary-->{nav}{summary}{verifier}{train_runs}<!--/sec:top-summary-->"
+    block = f"<!--sec:top-summary-->{nav}{summary}{verifier}{train_runs}{VIEWER_LINKS}<!--/sec:top-summary-->"
     m = re.search(r"</h1>", doc)
     doc = doc[:m.end()] + block + doc[m.end():] if m else block + doc
     if "td.best{" not in doc:

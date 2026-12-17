@@ -55,7 +55,7 @@ The original Qwen3-4B self-distilled stage-2 adapter (`Shani123/re-qwen3-4b-sft-
 
 **Hard INSS 3 run complete:** The new 1,055-row adapter trained for 132 steps from stage 1 and is stored privately at `Shani123/re-qwen3-4b-inss3-stage2-plus`. Verified / unverified-diagnostic slot-F1: base 0.6499 / 0.6683; original stage 2 0.7117 / 0.7821; stage 2 + INSS 3 **0.7652 / 0.8029**. The increase over original stage 2 is +0.0535 / +0.0208 on these small holdouts. All three produced valid JSON throughout. Both run containers were stopped and GPU 0 / GPU 2 memory was released. Predictions and metrics are tracked in `outputs/eval/`; the generated snapshot is [pilot_compare.html](../outputs/report/pilot_compare.html).
 
-**Local report:** [Rebuild the main report](reproduce.md) from the committed results with `bash scripts/build_report.sh`. It restores the required missing Hard INSS gold files from pinned HF revisions without rewriting tracked viewer manifests or input metrics.
+**Local report:** [Rebuild the main report](reproduce.md) from the committed results with `bash scripts/build_report.sh`. It restores the required missing Hard INSS gold files from pinned HF revisions without rewriting tracked viewer manifests or input metrics. Default sample links inherit the report hostname and use the separate viewer service.
 
 **Additional INSS baselines:** `python eval/predict_inss_sonnet.py` runs Copilot Claude Sonnet 5.5 on the original Hard INSS and both INSS 3 holdouts, reusing completed results. The historical Qwen3.8-27B stage-2 adapter at medium reasoning is evaluated on the two INSS 3 holdouts. The report keeps verified and unverified diagnostic scores separate.
 
