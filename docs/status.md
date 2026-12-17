@@ -73,6 +73,7 @@ The report summary prefers metrics and predictions in `outputs/eval/` and lists 
 | H2 | **Qwen4-35B-A3B OpenRouter INSS eval (2026-12-17):** lenient slot-F1 **0.9052** on Hard INSS (39 legacy rows/38 IDs; **0.9243** on the last row per ID), **0.9154** on INSS 3 verified (36), and **0.8998** on the original INSS 3 verified (22). All scored documents had valid JSON. The [report](../outputs/report/pilot_compare.html#err_qwen4_hard_inss) contains the summary, grouped errors, and matched historical comparisons. | ✅ |
 | H3 | **INSS 3 verified (36), OpenRouter (2026-12-17):** lenient slot-F1 **0.8906** DeepSeek V4.1 Flash 1017 (medium, 16,384 tokens), **0.8787** Qwen3.8-27B (medium, 12,288 tokens), **0.8628** Llama 3.3 70B (5,120 tokens), vs **0.9154** Qwen4-35B-A3B. All returned valid merged JSON for 36/36 documents; independently valid chunks: 141/143, 143/143, 141/143, and 138/143 respectively. See [grouped error analysis](../outputs/report/pilot_compare.html#err_inss3_verified_36). | ✅ |
 | H4 | **INSS 3 verified (all=97), OpenRouter (2026-12-17):** lenient slot-F1 **0.9009** Qwen4-35B-A3B and **0.8559** Llama 3.3 70B. Both inferred 61 train rows and reused the 36 held-out predictions. Merged JSON was valid on 97/97 rows for both. This [summary column](../outputs/report/pilot_compare.html#summary) is not a held-out metric. | ✅ |
+| H5 | **Qwen4-35B-A3B fine-tuning research (2026-12-17):** [Research and smoke-test recipe](research/qwen4_35b_a3b_finetuning.md) recommend Unsloth 4-bit SFT with rank-16 attention and DeltaNet LoRA, leaving experts frozen. | Research complete; no training run |
 | M1 | Stage-2 synthetic generation: 600 he/fa samples (H13–H19 tables, long docs), chunked long-doc inference + dedup merge | ✅ done (this commit) |
 | M2 | Difficulty probe (Sonnet + Llama-70B, chunked) → `tiers.json`: easy 331 / hard 177 / **frontier_hard 84** / ambiguous 3 / weird 4. Slot-F1 Llama-70B 0.924 (he 0.893, fa 0.951), Sonnet 0.987 | ✅ |
 | M3 | Teacher reasoning (inspection only) → `cot_{he,fa}` (kept 270 he / 265 fa); `grpo_train` 726 chunk rows (532 source docs) / `grpo_dev` 60 docs (24 H19, 16 frontier_hard); `scripts/split_grpo.py`; stage 2 in the viewer | ✅ |
@@ -155,6 +156,8 @@ GRPO is optional (+0.01). Training curves: reward is noisy (0.12–0.99 per step
 completions were clipped at 1024 tokens early (reward 0), `frac_reward_zero_std` 0–1.
 
 ### Next items
+
+**Qwen4-35B-A3B SFT:** Before a full run, validate a 1,024-token, microbatch-1 smoke test with auto-offload and adapter save/reload. Use the same frozen local checkpoint as the baseline on the 36 held-out INSS rows.
 
 **Hard INSS DeepSeek V4.1 Flash 1017 baseline (2026-11-27):** OpenRouter `deepseek/deepseek-v4.1-flash-1017` scored **0.9233** slot-F1 vs GLM-5.3 **0.9424** and Llama-3.3-70B **0.8870** under matched legacy scoring. On 38 unique documents, DeepSeek scored **0.9239** slot-F1 (Hebrew 0.9300 / Persian 0.9174) and matched 20 documents exactly, vs GLM's 16 and Llama's 13. The medium-reasoning run cost **$0.0764** for 67 requests; one chunk hit the token limit, but all merged documents had valid JSON. Predictions and metrics are in `outputs/eval/deepseek-v4.1-flash-1017.hard_inss.preds.jsonl*`.
 
@@ -244,6 +247,7 @@ sets to cover the same sample IDs, including the cached Sonnet hard_inss baselin
 `data/hard_inss/preds_strong.jsonl`.
 
 ### Open issues
+- **Qwen4 A100 fit unverified.** Measure peak GPU and host memory and throughput before scaling context; exact expert-adapter serving is also unverified.
 - **A1 hypothesis (b), LoRA drift bnb-4bit→GPTQ, untested.** The `ftlim_bnb4` stage failed: vLLM 0.33 has no `bitsandbytes` quantization ("Unknown quantization method").
   - Testing it would need HF/unsloth generation on the bnb base (slow) or the adapter on the bf16 base.
   - It is unlikely to be the main cause: ft-only errors are recall/short-CoT errors, not format or garbage drift, and json_valid is 1.0.
