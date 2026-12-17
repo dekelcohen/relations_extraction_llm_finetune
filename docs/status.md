@@ -59,7 +59,7 @@ The original Qwen3-4B self-distilled stage-2 adapter (`Shani123/re-qwen3-4b-sft-
 
 **Additional INSS baselines:** `python eval/predict_inss_sonnet.py` runs Copilot Claude Sonnet 5.5 on the original Hard INSS and both INSS 3 holdouts, reusing completed results. The historical Qwen3.8-27B stage-2 adapter at medium reasoning is evaluated on the two INSS 3 holdouts. The report keeps verified and unverified diagnostic scores separate.
 
-The report summary prefers metrics and predictions in `outputs/eval/`. When historical predictions are unavailable on a checkout, it displays the documented scores from `eval/historical_slot_f1.json` with a dagger. Those archived scores do not provide per-document predictions or error analysis.
+The report summary prefers metrics and predictions in `outputs/eval/` and lists OpenRouter Qwen3.8-27B directly after the local medium base for comparison. When historical predictions are unavailable on a checkout, it displays the documented scores from `eval/historical_slot_f1.json` with a dagger. Those archived scores do not provide per-document predictions or error analysis.
 
 **Qwen3-4B stage 1:** Pilot **0.958** and grpo_dev **0.853** are archived A3 scores (raw predictions unavailable). The original adapter was evaluated with Qwen3-4B-AWQ and the stage-2 inference settings on Test Long (**0.8446**, 80; the historical score was 0.847), Hard INSS (**0.7382**, 39 rows/38 IDs), INSS 3 verified (**0.7140**, 22) and INSS 3 diagnostic (**0.7703**, 15, unverified). All four runs had 100% valid JSON. Predictions and metrics are in `outputs/eval/qwen3-4b-ft-s1.*.preds.jsonl*`; Test Long predictions also support the common 70-document subset score.
 

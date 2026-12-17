@@ -54,6 +54,7 @@ MODELS = {
                                   "grpo_dev": E / "qwen3.8-27b-int4-medium.grpo_dev.preds.jsonl",
                                   "test_long": E / "qwen3.8-27b-int4-medium.test_long.preds.jsonl",
                                   "hard_inss": E / "qwen3.8-27b-int4-medium.hard_inss.preds.jsonl"},
+    "Qwen3.8-27B (OpenRouter, medium)": {},
     "qwen3.8-27b-ft s1 (medium)": {"pilot": E / "qwen3.8-27b-ft-int4-medium-think.preds.jsonl",
                                    "grpo_dev": E / "qwen3.8-27b-ft-int4-medium.grpo_dev.preds.jsonl",
                                    "test_long": E / "qwen3.8-27b-ft-int4-medium.test_long.preds.jsonl",
